@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import vao211.spellenginestatview.compat.AttributeSyncHelper;
+import vao211.spellenginestatview.dev.DevNetworking;
 
 public class SpellEngineStatView implements ModInitializer {
 	public static final String MOD_ID = "spellenginestatview";
@@ -14,8 +15,9 @@ public class SpellEngineStatView implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		AttributeSyncHelper.enableSync();
+		DevNetworking.registerCommon();
 		ServerLifecycleEvents.SERVER_STARTING.register(server -> AttributeSyncHelper.enableSync());
-		LOGGER.info("SpellEngineStatView initialized.");
+		LOGGER.info("SpellEngineStatView initialized (Dev Build).");
 	}
 
 	public static ResourceLocation id(String path) {

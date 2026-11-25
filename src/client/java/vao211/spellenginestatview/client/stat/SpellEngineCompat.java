@@ -30,7 +30,8 @@ public final class SpellEngineCompat {
 					List.of(
 							Component.translatable("stat.spellenginestatview.evasion_chance").withStyle(ChatFormatting.GREEN),
 							Component.translatable("stat.spellenginestatview.evasion_chance.desc").withStyle(ChatFormatting.GRAY)
-					)
+					),
+					StatEditSpec.of(player, evasion.entry, StatEditSpec.ValueType.PERCENT, evasionPct, 1.0, 5.0)
 			));
 		}
 
@@ -49,7 +50,8 @@ public final class SpellEngineCompat {
 					List.of(
 							Component.translatable("stat.spellenginestatview.healing_taken").withStyle(ChatFormatting.GREEN),
 							Component.translatable("stat.spellenginestatview.healing_taken.desc").withStyle(ChatFormatting.GRAY)
-					)
+					),
+					StatEditSpec.of(player, healingTaken.entry, StatEditSpec.ValueType.PERCENT, healingPct, 1.0, 10.0)
 			));
 		}
 
@@ -74,7 +76,8 @@ public final class SpellEngineCompat {
 					List.of(
 							Component.translatable("stat.spellenginestatview.damage_taken").withStyle(ChatFormatting.RED),
 							Component.translatable("stat.spellenginestatview.damage_taken.desc").withStyle(ChatFormatting.GRAY)
-					)
+					),
+					StatEditSpec.of(player, damageTaken.entry, StatEditSpec.ValueType.PERCENT, damageTakenPct, 1.0, 10.0)
 			));
 		}
 	}

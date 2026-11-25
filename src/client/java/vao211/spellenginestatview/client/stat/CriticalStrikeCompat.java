@@ -50,7 +50,8 @@ public final class CriticalStrikeCompat {
 					StatFormat.percent(critChancePct),
 					critChancePct > 5.05 ? 0xFFFFDD55 : 0xFFE8E8E8,
 					critChancePct > 5.05,
-					chanceTooltip
+					chanceTooltip,
+					StatEditSpec.of(player, chanceHolder, StatEditSpec.ValueType.PERCENT, critChancePct, 1.0, 5.0)
 			));
 		}
 
@@ -68,7 +69,8 @@ public final class CriticalStrikeCompat {
 					StatFormat.percent(critDamagePct),
 					critDamagePct > 150.05 ? 0xFFFF8844 : 0xFFE8E8E8,
 					critDamagePct > 150.05,
-					damageTooltip
+					damageTooltip,
+					StatEditSpec.of(player, damageHolder, StatEditSpec.ValueType.PERCENT, critDamagePct, 1.0, 10.0)
 			));
 		}
 	}

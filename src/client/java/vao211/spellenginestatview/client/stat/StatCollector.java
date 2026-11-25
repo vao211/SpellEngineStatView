@@ -122,7 +122,8 @@ public final class StatCollector {
 					hpText,
 					maxHealth > 20.05 ? 0xFFFF7777 : 0xFFE8E8E8,
 					maxHealth > 20.05,
-					hpTooltip
+					hpTooltip,
+					StatEditSpec.of(player, Attributes.MAX_HEALTH, StatEditSpec.ValueType.DECIMAL, maxHealth, 1.0, 2.0)
 			));
 		}
 
@@ -140,7 +141,8 @@ public final class StatCollector {
 					List.of(
 							Component.translatable("stat.spellenginestatview.armor").withStyle(ChatFormatting.AQUA),
 							Component.translatable("stat.spellenginestatview.armor.desc").withStyle(ChatFormatting.GRAY)
-					)
+					),
+					StatEditSpec.of(player, Attributes.ARMOR, StatEditSpec.ValueType.DECIMAL, armor, 1.0, 1.0)
 			));
 		}
 
@@ -158,7 +160,8 @@ public final class StatCollector {
 					List.of(
 							Component.translatable("stat.spellenginestatview.armor_toughness").withStyle(ChatFormatting.AQUA),
 							Component.translatable("stat.spellenginestatview.armor_toughness.desc").withStyle(ChatFormatting.GRAY)
-					)
+					),
+					StatEditSpec.of(player, Attributes.ARMOR_TOUGHNESS, StatEditSpec.ValueType.DECIMAL, toughness, 1.0, 1.0)
 			));
 		}
 
@@ -183,7 +186,8 @@ public final class StatCollector {
 					StatFormat.number(attackDamage),
 					attackDamage > 1.05 ? 0xFFFFB366 : 0xFFE8E8E8,
 					attackDamage > 1.05,
-					atkTooltip
+					atkTooltip,
+					StatEditSpec.of(player, Attributes.ATTACK_DAMAGE, StatEditSpec.ValueType.DECIMAL, attackDamage, 1.0, 1.0)
 			));
 		}
 
@@ -206,7 +210,8 @@ public final class StatCollector {
 							Component.translatable("stat.spellenginestatview.attack_speed.desc").withStyle(ChatFormatting.GRAY),
 							Component.translatable("stat.spellenginestatview.attack_speed.cooldown",
 									StatFormat.number(cooldownSec)).withStyle(ChatFormatting.YELLOW)
-					)
+					),
+					StatEditSpec.of(player, Attributes.ATTACK_SPEED, StatEditSpec.ValueType.DECIMAL, attackSpeed, 1.0, 0.2)
 			));
 		}
 
@@ -230,7 +235,8 @@ public final class StatCollector {
 							Component.translatable("stat.spellenginestatview.movement_speed").withStyle(ChatFormatting.AQUA),
 							Component.translatable("stat.spellenginestatview.movement_speed.bps",
 									StatFormat.number(blocksPerSec)).withStyle(ChatFormatting.GRAY)
-					)
+					),
+					StatEditSpec.of(player, Attributes.MOVEMENT_SPEED, StatEditSpec.ValueType.SPEED, moveSpeed, 1.0, 0.01)
 			));
 		}
 	}
@@ -280,6 +286,9 @@ public final class StatCollector {
 						StatFormat.signedPercent(currentBonusPct)).withStyle(ChatFormatting.YELLOW));
 			}
 
+			double rageRawPerUnit = Math.abs(def - 100.0) < 0.01
+					? 1.0
+					: (Math.abs(def - 1.0) < 0.01 ? 0.01 : ((raw > 0.0 && raw <= 2.0) ? 0.01 : 1.0));
 			out.add(new StatEntry(
 					StatCategory.COMBAT,
 					icon,
@@ -288,7 +297,8 @@ public final class StatCollector {
 					StatFormat.percent(ragePct),
 					ragePct > 0.05 ? 0xFFFF5555 : 0xFFE8E8E8,
 					ragePct > 0.05,
-					tooltip
+					tooltip,
+					StatEditSpec.of(player, rageAttr, StatEditSpec.ValueType.PERCENT, ragePct, rageRawPerUnit, 5.0)
 			));
 			return;
 		}
@@ -310,7 +320,8 @@ public final class StatCollector {
 							List.of(
 									Component.translatable("stat.spellenginestatview.rage_power").withStyle(ChatFormatting.RED),
 									Component.translatable("stat.spellenginestatview.rage_power.desc").withStyle(ChatFormatting.GRAY)
-							)
+							),
+							StatEditSpec.of(player, school.getAttributeEntry(), StatEditSpec.ValueType.DECIMAL, val, 1.0, 1.0)
 					));
 					return;
 				}
@@ -399,6 +410,7 @@ public final class StatCollector {
 			StatIcon icon = StatIcon.fromConfigString(custom.icon, attrId, Items.AMETHYST_SHARD);
 			boolean changed = Math.abs(raw - def) > 0.005;
 
+			StatEditSpec customEdit = buildCustomEditSpec(player, holder, effectiveVal, def, mode);
 			out.add(new StatEntry(
 					category,
 					icon,
@@ -411,9 +423,27 @@ public final class StatCollector {
 							label.copy().withStyle(style -> style.withColor(color & 0xFFFFFF)),
 							Component.literal(attrId.toString()).withStyle(ChatFormatting.DARK_GRAY),
 							Component.translatable("stat.spellenginestatview.tooltip.current", formatted).withStyle(ChatFormatting.WHITE)
-					)
+					),
+					customEdit
 			));
 		}
+	}
+
+	private static StatEditSpec buildCustomEditSpec(
+			LocalPlayer player, Holder.Reference<Attribute> holder, double displayVal, double def, ModConfig.DisplayMode mode
+	) {
+		return switch (mode) {
+			case AUTO -> Math.abs(def - 100.0) < 0.01
+					? StatEditSpec.of(player, holder, StatEditSpec.ValueType.PERCENT, displayVal, 1.0, 5.0)
+					: StatEditSpec.of(player, holder, StatEditSpec.ValueType.DECIMAL, displayVal, 1.0, 1.0);
+			case NUMBER -> StatEditSpec.of(player, holder, StatEditSpec.ValueType.DECIMAL, displayVal, 1.0, 1.0);
+			case PERCENT_FROM_100, MULTIPLIER_FROM_100 ->
+					StatEditSpec.of(player, holder, StatEditSpec.ValueType.PERCENT, displayVal, 1.0, 5.0);
+			case PERCENT_0_TO_1 ->
+					StatEditSpec.of(player, holder, StatEditSpec.ValueType.PERCENT, displayVal, 0.01, 5.0);
+			case PERCENT_BASE_1 ->
+					StatEditSpec.of(player, holder, StatEditSpec.ValueType.SIGNED_PERCENT, displayVal, 0.01, 5.0);
+		};
 	}
 
 	private static double computeDisplayValue(double raw, double def, ModConfig.DisplayMode mode) {

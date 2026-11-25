@@ -12,6 +12,19 @@ public record StatEntry(
 		String formattedValue,
 		int valueColor,
 		boolean highlighted,
-		List<Component> tooltip
+		List<Component> tooltip,
+		StatEditSpec editSpec
 ) {
+	public StatEntry(
+			StatCategory category,
+			StatIcon icon,
+			int iconColor,
+			Component label,
+			String formattedValue,
+			int valueColor,
+			boolean highlighted,
+			List<Component> tooltip
+	) {
+		this(category, icon, iconColor, label, formattedValue, valueColor, highlighted, tooltip, null);
+	}
 }

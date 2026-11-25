@@ -1,5 +1,6 @@
 package vao211.spellenginestatview.client.gui;
 
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -8,6 +9,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
@@ -22,9 +24,11 @@ import vao211.spellenginestatview.client.input.ModKeyBindings;
 import vao211.spellenginestatview.client.mixin.AbstractContainerScreenAccessor;
 import vao211.spellenginestatview.client.stat.StatCategory;
 import vao211.spellenginestatview.client.stat.StatCollector;
+import vao211.spellenginestatview.client.stat.StatEditSpec;
 import vao211.spellenginestatview.client.stat.StatEntry;
 import vao211.spellenginestatview.compat.AttributeSyncHelper;
 import vao211.spellenginestatview.config.ModConfig;
+import vao211.spellenginestatview.dev.DevNetworking;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -65,6 +69,8 @@ public final class StatPanelController {
 
 	private static final int HEADER_HEIGHT = 18;
 	private static final int TABS_HEIGHT = 15;
+	private static final int DEV_BAR_HEIGHT = 16;
+	private static final int DEV_EDITOR_HEIGHT = 44;
 	private static final int SECTION_ROW_HEIGHT = 14;
 	private static final int STAT_ROW_HEIGHT = 13;
 	private static final int PADDING = 5;
@@ -105,11 +111,20 @@ public final class StatPanelController {
 
 	private static boolean panelOpen = false;
 	private static boolean settingsOpen = false;
+	private static boolean devModeActive = false;
 	private static FilterTab activeTab = FilterTab.ALL;
 	private static double scrollOffset = 0.0;
 	private static int maxScroll = 0;
 	private static double settingsScrollOffset = 0.0;
 	private static int maxSettingsScroll = 0;
+
+	// Dev Mode inline editor state
+	private static ResourceLocation editingAttrId = null;
+	private static String editingLabel = "";
+	private static String editInputText = "";
+	private static boolean editSelectAll = false;
+	private static List<RowItem> lastRenderedRows = List.of();
+	private static List<StatEntry> lastCollectedEntries = List.of();
 
 	// Drag & Resize interaction states
 	private static boolean draggingPanel = false;
@@ -141,10 +156,52 @@ public final class StatPanelController {
 		return screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen;
 	}
 
+	public static void setDevModeFromServer(boolean enabled) {
+		devModeActive = enabled;
+		if (!enabled) {
+			cancelInlineEdit();
+		}
+	}
+
+	private static boolean canEnableDevModeClient(LocalPlayer player) {
+		return player != null && player.hasPermissions(2) && player.isCreative();
+	}
+
+	private static void cancelInlineEdit() {
+		editingAttrId = null;
+		editingLabel = "";
+		editInputText = "";
+		editSelectAll = false;
+	}
+
+	private static StatEditSpec findEditingSpec() {
+		if (editingAttrId == null) {
+			return null;
+		}
+		for (StatEntry entry : lastCollectedEntries) {
+			if (entry.editSpec() != null && editingAttrId.equals(entry.editSpec().attributeId())) {
+				return entry.editSpec();
+			}
+		}
+		return null;
+	}
+
+	private static int currentDevBarHeight() {
+		if (!devModeActive || settingsOpen) {
+			return 0;
+		}
+		return editingAttrId != null ? DEV_EDITOR_HEIGHT : DEV_BAR_HEIGHT;
+	}
+
+	private static int statsListTop() {
+		return HEADER_HEIGHT + TABS_HEIGHT + 2 + currentDevBarHeight();
+	}
+
 	public static void onScreenInit(Screen screen) {
 		ModConfig cfg = ModConfig.get();
 		shortcutWasDown = ModKeyBindings.isPhysicallyDown();
 		clearDragStates();
+		cancelInlineEdit();
 		settingsOpen = false;
 		if (!cfg.pinned) {
 			panelOpen = false;
@@ -156,6 +213,7 @@ public final class StatPanelController {
 	public static void onScreenRemove(Screen screen) {
 		shortcutWasDown = false;
 		clearDragStates();
+		cancelInlineEdit();
 		settingsOpen = false;
 		if (!ModConfig.get().pinned) {
 			panelOpen = false;
@@ -173,6 +231,9 @@ public final class StatPanelController {
 	public static boolean onAllowKeyPress(Screen screen, int keyCode, int scanCode, int modifiers) {
 		if (!isSupportedInventoryScreen(screen) || ModKeyBindings.TOGGLE_STAT_PANEL == null) {
 			return true;
+		}
+		if (panelOpen && devModeActive && !settingsOpen && editingAttrId != null) {
+			return handleInlineEditKey(keyCode, modifiers);
 		}
 		if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
 			return true;
@@ -310,15 +371,19 @@ public final class StatPanelController {
 			double lx = (mouseX - panelX) / currentScale;
 			double ly = (mouseY - panelY) / currentScale;
 
-			// Header buttons: [x] Close, [*] Pin, [S] Settings, [R] Reset Pos
+			// Header buttons: [x] Close, [*] Pin, [S] Settings, [D] Dev Mode (when active or Creative+Cheats), [R] Reset Pos
+			Minecraft mc = Minecraft.getInstance();
+			boolean showDevButton = devModeActive || canEnableDevModeClient(mc.player);
 			int closeX = localW - 14;
 			int pinX = closeX - 13;
 			int gearX = pinX - 13;
-			int resetX = gearX - 13;
+			int devX = gearX - 13;
+			int resetX = showDevButton ? (devX - 13) : (gearX - 13);
 			int headerBtnY = 3;
 
 			if (isInside(lx, ly, closeX, headerBtnY, 11, 11)) {
 				panelOpen = false;
+				cancelInlineEdit();
 				cfg.pinned = false;
 				ModConfig.save();
 				return false;
@@ -330,6 +395,22 @@ public final class StatPanelController {
 			}
 			if (isInside(lx, ly, gearX, headerBtnY, 11, 11)) {
 				settingsOpen = !settingsOpen;
+				cancelInlineEdit();
+				return false;
+			}
+			if (showDevButton && isInside(lx, ly, devX, headerBtnY, 11, 11)) {
+				if (devModeActive) {
+					cancelInlineEdit();
+					if (ClientPlayNetworking.canSend(DevNetworking.ToggleDevModePayload.TYPE)) {
+						ClientPlayNetworking.send(new DevNetworking.ToggleDevModePayload(false));
+					} else {
+						devModeActive = false;
+					}
+				} else if (canEnableDevModeClient(mc.player)) {
+					if (ClientPlayNetworking.canSend(DevNetworking.ToggleDevModePayload.TYPE)) {
+						ClientPlayNetworking.send(new DevNetworking.ToggleDevModePayload(true));
+					}
+				}
 				return false;
 			}
 			if (cfg.hasCustomPosition && isInside(lx, ly, resetX, headerBtnY, 11, 11)) {
@@ -364,12 +445,28 @@ public final class StatPanelController {
 				return false;
 			}
 
+			// Dev Mode Toolbar / Inline Editor click handling
+			if (devModeActive) {
+				int devTop = HEADER_HEIGHT + TABS_HEIGHT + 1;
+				int devH = currentDevBarHeight();
+				if (isInside(lx, ly, PADDING, devTop, localW - PADDING * 2, devH)) {
+					handleDevBarClick(lx, ly, devTop);
+					return false;
+				}
+			}
+
 			// Scrollbar drag
-			int listTop = HEADER_HEIGHT + TABS_HEIGHT + 2;
+			int listTop = statsListTop();
 			int listBottom = localH - PADDING;
 			if (maxScroll > 0 && isInside(lx, ly, localW - 8, listTop, 7, listBottom - listTop)) {
 				draggingScrollbar = true;
 				updateScrollFromLocalMouse(ly, listTop, listBottom - listTop, false);
+				return false;
+			}
+
+			// Dev Mode Stat Row clicks ([-], [+], [R], or click value to edit)
+			if (devModeActive && ly >= listTop && ly < listBottom) {
+				handleDevStatRowClick(lx, ly, listTop);
 				return false;
 			}
 		}
@@ -554,6 +651,8 @@ public final class StatPanelController {
 
 		List<StatEntry> allEntries = StatCollector.collectAll(mc.player);
 		List<RowItem> rows = buildRows(allEntries);
+		lastCollectedEntries = allEntries;
+		lastRenderedRows = rows;
 		int contentHeight = computeContentHeight(rows);
 
 		computePanelGeometry(screen, cfg, guiW, guiH, invLeft, invTop, invWidth, invHeight, contentHeight);
@@ -564,7 +663,7 @@ public final class StatPanelController {
 				int pTop = HEADER_HEIGHT + SETTINGS_CONTROLS_HEIGHT + 14;
 				updateScrollFromLocalMouse(ly, pTop, (localH - PADDING) - pTop, true);
 			} else {
-				int lTop = HEADER_HEIGHT + TABS_HEIGHT + 2;
+				int lTop = statsListTop();
 				updateScrollFromLocalMouse(ly, lTop, (localH - PADDING) - lTop, false);
 			}
 		}
@@ -636,11 +735,11 @@ public final class StatPanelController {
 		int targetW = Math.clamp(cfg.panelWidth, 135, Math.max(135, guiW - 6));
 		int maxScreenH = Math.max(95, guiH - 10);
 
-		int chromeLocalH = HEADER_HEIGHT + TABS_HEIGHT + 2 + PADDING + 2;
+		int chromeLocalH = HEADER_HEIGHT + TABS_HEIGHT + 2 + currentDevBarHeight() + PADDING + 2;
 		int naturalScreenH = (int) Math.ceil((chromeLocalH + contentHeight) * currentScale);
 		int configuredScreenH = Math.min(cfg.panelHeight, maxScreenH);
 
-		if (settingsOpen || resizingBottom) {
+		if (settingsOpen || resizingBottom || devModeActive) {
 			panelHeight = configuredScreenH;
 		} else {
 			// Fit content when shorter than configured height, cap & enable wheel scroll when longer!
@@ -727,11 +826,16 @@ public final class StatPanelController {
 
 		StatIconRenderer.drawScaledItem(g, StatIconRenderer.getSpellBookDisplayStack(), 4.0F, 4.0F, 10.0F);
 
+		Minecraft mc = Minecraft.getInstance();
+		boolean canEnableDev = canEnableDevModeClient(mc.player);
+		boolean showDevButton = devModeActive || canEnableDev;
+
 		int closeX = localW - 14;
 		int pinX = closeX - 13;
 		int gearX = pinX - 13;
-		int resetX = gearX - 13;
-		int rightLimitX = cfg.hasCustomPosition ? resetX - 3 : gearX - 3;
+		int devX = gearX - 13;
+		int resetX = showDevButton ? (devX - 13) : (gearX - 13);
+		int rightLimitX = cfg.hasCustomPosition ? (resetX - 3) : (showDevButton ? devX - 3 : gearX - 3);
 
 		String titleKey = settingsOpen ? "gui.spellenginestatview.settings_title" : "gui.spellenginestatview.title";
 		String titleStr = Component.translatable(titleKey).getString();
@@ -739,7 +843,7 @@ public final class StatPanelController {
 		if (font.width(titleStr) > maxTitleW) {
 			titleStr = font.plainSubstrByWidth(titleStr, Math.max(10, maxTitleW - 6)) + "..";
 		}
-		g.drawString(font, titleStr, 16, 5, 0xFFF5D88A, true);
+		g.drawString(font, titleStr, 16, 5, devModeActive ? 0xFF77FFBB : 0xFFF5D88A, true);
 
 		int headerBtnY = 3;
 		if (cfg.hasCustomPosition) {
@@ -747,6 +851,25 @@ public final class StatPanelController {
 			renderMiniHeaderButton(g, font, resetX, headerBtnY, "R", resetHover, false);
 			if (resetHover) {
 				hoveredTooltip = List.of(Component.translatable("gui.spellenginestatview.reset_pos").withStyle(ChatFormatting.YELLOW));
+			}
+		}
+
+		// [D] Dev Mode Toggle Button (hidden when Survival / no cheats unless already active)
+		if (showDevButton) {
+			boolean devHover = isInside(lx, ly, devX, headerBtnY, 11, 11);
+			renderDevHeaderButton(g, font, devX, headerBtnY, devHover, devModeActive, canEnableDev);
+			if (devHover) {
+				if (devModeActive) {
+					hoveredTooltip = List.of(
+							Component.translatable("gui.spellenginestatview.dev_btn.active").withStyle(ChatFormatting.GREEN),
+							Component.translatable("gui.spellenginestatview.dev_btn.active_desc").withStyle(ChatFormatting.GRAY)
+					);
+				} else {
+					hoveredTooltip = List.of(
+							Component.translatable("gui.spellenginestatview.dev_btn.ready").withStyle(ChatFormatting.AQUA),
+							Component.translatable("gui.spellenginestatview.dev_btn.ready_desc").withStyle(ChatFormatting.GRAY)
+					);
+				}
 			}
 		}
 
@@ -830,7 +953,17 @@ public final class StatPanelController {
 			g.drawString(font, tabLabel, textX, tabsTop + 3, selected ? 0xFFFFE08A : (tabHover ? 0xFFE0E6F5 : 0xFF9AA4BA), false);
 		}
 
-		int listTop = HEADER_HEIGHT + TABS_HEIGHT + 2;
+		int devBarTop = HEADER_HEIGHT + TABS_HEIGHT + 1;
+		if (devModeActive) {
+			List<Component> devTip = (editingAttrId != null)
+					? renderDevEditorBanner(g, font, devBarTop, lx, ly)
+					: renderDevToolbar(g, font, devBarTop, lx, ly);
+			if (devTip != null) {
+				hoveredTooltip = devTip;
+			}
+		}
+
+		int listTop = statsListTop();
 		int listBottom = localH - PADDING;
 		int listLeft = PADDING;
 		int listRight = localW - PADDING - (maxScroll > 0 ? 5 : 0);
@@ -860,10 +993,13 @@ public final class StatPanelController {
 						&& isInside(lx, ly, listLeft, cursorY, listRight - listLeft, STAT_ROW_HEIGHT);
 
 				if (rowVisible) {
-					renderStatRow(g, font, entry, listLeft, listRight, cursorY, statIndex, rowHovered);
+					List<Component> rowTip = renderStatRow(g, font, entry, listLeft, listRight, cursorY, statIndex, rowHovered, lx, ly);
+					if (rowTip != null) {
+						hoveredTooltip = rowTip;
+					}
 				}
-				if (rowHovered && entry.tooltip() != null && !entry.tooltip().isEmpty()) {
-					hoveredTooltip = entry.tooltip();
+				if (rowHovered && hoveredTooltip == null && entry.tooltip() != null && !entry.tooltip().isEmpty()) {
+					hoveredTooltip = buildStatTooltip(entry);
 				}
 				cursorY += STAT_ROW_HEIGHT;
 				statIndex++;
@@ -1061,35 +1197,509 @@ public final class StatPanelController {
 		}
 	}
 
-	private static void renderStatRow(
-			GuiGraphics g, Font font, StatEntry entry, int left, int right, int y, int index, boolean hovered
+	private static List<Component> renderStatRow(
+			GuiGraphics g, Font font, StatEntry entry, int left, int right, int y, int index, boolean hovered, double lx, double ly
 	) {
-		if (hovered) {
+		StatEditSpec spec = entry.editSpec();
+		boolean showDevControls = devModeActive && spec != null;
+		boolean isBeingEdited = showDevControls && spec.attributeId().equals(editingAttrId);
+
+		if (isBeingEdited) {
+			g.fill(left, y, right, y + STAT_ROW_HEIGHT, 0x3333CCEE);
+		} else if (hovered) {
 			g.fill(left, y, right, y + STAT_ROW_HEIGHT, 0x26FFFFFF);
+		} else if (showDevControls && spec.modified()) {
+			g.fill(left, y, right, y + STAT_ROW_HEIGHT, 0x1AEEAA33);
 		} else if ((index & 1) == 1) {
 			g.fill(left, y, right, y + STAT_ROW_HEIGHT, 0x0BFFFFFF);
 		}
 
 		String valStr = entry.formattedValue();
-		int valW = font.width(valStr);
-		int valX = right - valW - 2;
 		int labelColor = hovered ? 0xFFFFFFFF : (entry.highlighted() ? 0xFFE6ECF8 : 0xFFC5CCD9);
 
+		if (!showDevControls) {
+			int valW = font.width(valStr);
+			int valX = right - valW - 2;
+			drawRowIconAndLabel(g, font, entry, left, valX - 4, y, labelColor);
+			g.drawString(font, valStr, valX, y + 3, entry.valueColor(), true);
+			return null;
+		}
+
+		// Dev Mode row layout (right to left): [R]? [-] [valBox] [+]
+		int plusW = 9;
+		int plusX = right - plusW - 1;
+		int valW = font.width(valStr);
+		int valBoxW = Math.max(22, valW + 6);
+		int valBoxX = plusX - valBoxW - 1;
+		int minusW = 9;
+		int minusX = valBoxX - minusW - 1;
+		int resetW = 10;
+		int resetX = minusX - resetW - 1;
+		int labelLimitX = (spec.modified() ? resetX : minusX) - 3;
+
+		drawRowIconAndLabel(g, font, entry, left, labelLimitX, y, labelColor);
+
+		List<Component> specificTooltip = null;
+		int ctrlY = y + 1;
+		int ctrlH = STAT_ROW_HEIGHT - 2;
+
+		if (spec.modified()) {
+			boolean rHov = hovered && isInside(lx, ly, resetX, ctrlY, resetW, ctrlH);
+			g.fill(resetX, ctrlY, resetX + resetW, ctrlY + ctrlH, rHov ? 0xFF662626 : 0xFF3A1B1B);
+			g.renderOutline(resetX, ctrlY, resetW, ctrlH, rHov ? 0xFFFF7766 : 0xFF994444);
+			g.drawString(font, "R", resetX + (resetW - font.width("R")) / 2 + 1, y + 2, rHov ? 0xFFFFFFFF : 0xFFFF9988, false);
+			if (rHov) {
+				specificTooltip = List.of(
+						Component.translatable("gui.spellenginestatview.dev.reset_one").withStyle(ChatFormatting.RED),
+						Component.translatable("gui.spellenginestatview.dev.override_line", spec.formatModifierDisplay()).withStyle(ChatFormatting.GOLD)
+				);
+			}
+		}
+
+		boolean mHov = hovered && isInside(lx, ly, minusX, ctrlY, minusW, ctrlH);
+		g.fill(minusX, ctrlY, minusX + minusW, ctrlY + ctrlH, mHov ? 0xFF334466 : 0xFF1A2033);
+		g.renderOutline(minusX, ctrlY, minusW, ctrlH, mHov ? 0xFF77CCFF : 0xFF3A4460);
+		g.drawString(font, "-", minusX + (minusW - font.width("-")) / 2 + 1, y + 2, mHov ? 0xFFFFFFFF : 0xFFB8C4DC, false);
+		if (mHov) {
+			specificTooltip = List.of(
+					Component.translatable("gui.spellenginestatview.dev.dec_hint", spec.formatStep(false), spec.formatStep(true)).withStyle(ChatFormatting.AQUA)
+			);
+		}
+
+		boolean vHov = hovered && isInside(lx, ly, valBoxX, ctrlY, valBoxW, ctrlH);
+		int valBg = isBeingEdited ? 0xFF163844 : (vHov ? 0xFF232C44 : 0xFF131724);
+		int valBorder = isBeingEdited ? 0xFF55EEFF : (spec.modified() ? 0xFFE6B85C : (vHov ? 0xFF88CCFF : 0xFF333B54));
+		g.fill(valBoxX, ctrlY, valBoxX + valBoxW, ctrlY + ctrlH, valBg);
+		g.renderOutline(valBoxX, ctrlY, valBoxW, ctrlH, valBorder);
+		int valTextX = valBoxX + (valBoxW - valW) / 2;
+		g.drawString(font, valStr, valTextX, y + 3, spec.modified() ? 0xFFFFE077 : entry.valueColor(), true);
+
+		boolean pHov = hovered && isInside(lx, ly, plusX, ctrlY, plusW, ctrlH);
+		g.fill(plusX, ctrlY, plusX + plusW, ctrlY + ctrlH, pHov ? 0xFF244D36 : 0xFF1A2033);
+		g.renderOutline(plusX, ctrlY, plusW, ctrlH, pHov ? 0xFF66FFAA : 0xFF3A4460);
+		g.drawString(font, "+", plusX + (plusW - font.width("+")) / 2 + 1, y + 2, pHov ? 0xFFFFFFFF : 0xFFB8C4DC, false);
+		if (pHov) {
+			specificTooltip = List.of(
+					Component.translatable("gui.spellenginestatview.dev.inc_hint", spec.formatStep(false), spec.formatStep(true)).withStyle(ChatFormatting.GREEN)
+			);
+		}
+
+		return specificTooltip;
+	}
+
+	private static void drawRowIconAndLabel(GuiGraphics g, Font font, StatEntry entry, int left, int rightLimitX, int y, int labelColor) {
 		if (StatIconRenderer.shouldDeferToPackGlyph(entry.icon(), entry.label())) {
-			// Render Component directly preserving custom font/pack glyph without drawing a second icon
-			int maxW = Math.max(20, valX - (left + 2) - 4);
+			int maxW = Math.max(16, rightLimitX - (left + 2));
 			FormattedText clipped = font.substrByWidth(entry.label(), maxW);
 			FormattedCharSequence seq = Language.getInstance().getVisualOrder(clipped);
 			g.drawString(font, seq, left + 2, y + 3, labelColor, false);
 		} else {
 			StatIconRenderer.drawStatIcon(g, entry.icon(), left + 2, y + 2);
 			int labelStartX = left + 13;
-			int maxLabelW = Math.max(20, valX - labelStartX - 4);
+			int maxLabelW = Math.max(16, rightLimitX - labelStartX);
 			String cleanLabel = StatIconRenderer.stripLeadingPackGlyphs(entry.label().getString());
 			g.drawString(font, truncate(font, cleanLabel, maxLabelW), labelStartX, y + 3, labelColor, false);
 		}
+	}
 
-		g.drawString(font, valStr, valX, y + 3, entry.valueColor(), true);
+	private static List<Component> buildStatTooltip(StatEntry entry) {
+		if (!devModeActive || entry.editSpec() == null) {
+			return entry.tooltip();
+		}
+		StatEditSpec spec = entry.editSpec();
+		List<Component> out = new ArrayList<>(entry.tooltip());
+		out.add(Component.translatable(
+				"gui.spellenginestatview.dev.type_line",
+				Component.translatable(spec.valueType().labelKey())
+		).withStyle(ChatFormatting.AQUA));
+		out.add(Component.translatable(spec.valueType().hintKey()).withStyle(ChatFormatting.GRAY));
+		if (spec.modified()) {
+			out.add(Component.translatable("gui.spellenginestatview.dev.override_line", spec.formatModifierDisplay()).withStyle(ChatFormatting.GOLD));
+		}
+		out.add(Component.translatable("gui.spellenginestatview.dev.click_edit").withStyle(ChatFormatting.YELLOW));
+		return out;
+	}
+
+	private static void renderDevHeaderButton(GuiGraphics g, Font font, int x, int y, boolean hovered, boolean active, boolean unlocked) {
+		int bg;
+		int border;
+		int fg;
+		if (active) {
+			bg = hovered ? 0xFF285C42 : 0xFF1C4230;
+			border = 0xFF55FFAA;
+			fg = 0xFF88FFCC;
+		} else if (unlocked) {
+			bg = hovered ? 0xFF263B4D : 0xFF1A1F30;
+			border = hovered ? 0xFF66CCFF : 0xFF3A425E;
+			fg = hovered ? 0xFFFFFFFF : 0xFF99CCEE;
+		} else {
+			bg = 0xFF141722;
+			border = hovered ? 0xFF663838 : 0xFF262B3D;
+			fg = hovered ? 0xFFAA6666 : 0xFF4C5366;
+		}
+		g.fill(x, y, x + 11, y + 11, bg);
+		g.renderOutline(x, y, 11, 11, border);
+		int tx = x + (11 - font.width("D")) / 2 + 1;
+		g.drawString(font, "D", tx, y + 2, fg, false);
+	}
+
+	private static int countModifiedStats() {
+		int count = 0;
+		for (StatEntry entry : lastCollectedEntries) {
+			if (entry.editSpec() != null && entry.editSpec().modified()) {
+				count++;
+			}
+		}
+		return count;
+	}
+
+	private static List<Component> renderDevToolbar(GuiGraphics g, Font font, int top, double lx, double ly) {
+		int left = PADDING;
+		int right = localW - PADDING;
+		int h = DEV_BAR_HEIGHT - 2;
+
+		g.fill(left, top, right, top + h, 0xFF12231E);
+		g.renderOutline(left, top, right - left, h, 0xFF2D6E55);
+
+		int modCount = countModifiedStats();
+		String resetLabel = Component.translatable("gui.spellenginestatview.dev.reset_all").getString();
+		int resetBtnW = Math.min(58, Math.max(40, font.width(resetLabel) + 8));
+		int resetBtnX = right - resetBtnW - 2;
+		int resetBtnY = top + 1;
+		int resetBtnH = h - 2;
+
+		boolean resetHov = isInside(lx, ly, resetBtnX, resetBtnY, resetBtnW, resetBtnH);
+		int rBg = modCount > 0 ? (resetHov ? 0xFF6E2828 : 0xFF471C1C) : 0xFF181D28;
+		int rBorder = modCount > 0 ? (resetHov ? 0xFFFF7766 : 0xFFAA4444) : 0xFF2E3548;
+		int rFg = modCount > 0 ? (resetHov ? 0xFFFFFFFF : 0xFFFFAAAA) : 0xFF636B80;
+		g.fill(resetBtnX, resetBtnY, resetBtnX + resetBtnW, resetBtnY + resetBtnH, rBg);
+		g.renderOutline(resetBtnX, resetBtnY, resetBtnW, resetBtnH, rBorder);
+		String clippedReset = truncate(font, resetLabel, resetBtnW - 4);
+		g.drawString(font, clippedReset, resetBtnX + (resetBtnW - font.width(clippedReset)) / 2, resetBtnY + 2, rFg, false);
+
+		String status = modCount > 0
+				? Component.translatable("gui.spellenginestatview.dev.bar_modified", modCount).getString()
+				: Component.translatable("gui.spellenginestatview.dev.bar_ready").getString();
+		int maxStatusW = Math.max(16, resetBtnX - (left + 4) - 2);
+		g.drawString(font, truncate(font, status, maxStatusW), left + 4, top + 3, 0xFF88FFCC, false);
+
+		if (resetHov) {
+			return List.of(
+					Component.translatable("gui.spellenginestatview.dev.reset_all.desc").withStyle(modCount > 0 ? ChatFormatting.RED : ChatFormatting.GRAY)
+			);
+		}
+		return null;
+	}
+
+	private static List<Component> renderDevEditorBanner(GuiGraphics g, Font font, int top, double lx, double ly) {
+		StatEditSpec spec = findEditingSpec();
+		if (spec == null) {
+			cancelInlineEdit();
+			return null;
+		}
+		int left = PADDING;
+		int right = localW - PADDING;
+		int h = DEV_EDITOR_HEIGHT - 2;
+
+		g.fill(left, top, right, top + h, 0xFF10202C);
+		g.renderOutline(left, top, right - left, h, 0xFF44BBDD);
+
+		// Line 1: Stat name + [Data Type Badge]
+		String typeBadge = "[" + Component.translatable(spec.valueType().labelKey()).getString() + "]";
+		int badgeW = font.width(typeBadge);
+		int badgeX = right - badgeW - 3;
+		g.drawString(font, typeBadge, badgeX, top + 2, 0xFF66EEFF, false);
+		int maxNameW = Math.max(16, badgeX - (left + 3) - 3);
+		g.drawString(font, truncate(font, editingLabel, maxNameW), left + 3, top + 2, 0xFFFFE077, false);
+
+		// Line 2: Clear input type hint
+		String hint = Component.translatable(spec.valueType().hintKey()).getString();
+		g.drawString(font, truncate(font, hint, right - left - 6), left + 3, top + 13, 0xFFA5C0D4, false);
+
+		// Line 3: [Input Box] [OK] [X]
+		int rowY = top + 25;
+		int rowH = 13;
+		int cancelW = 14;
+		int okW = 22;
+		int cancelX = right - cancelW - 2;
+		int okX = cancelX - okW - 2;
+		int boxX = left + 3;
+		int boxW = Math.max(24, okX - boxX - 3);
+
+		boolean valid = parseEditInput(spec) != null;
+		g.fill(boxX, rowY, boxX + boxW, rowY + rowH, 0xFF0A111A);
+		g.renderOutline(boxX, rowY, boxW, rowH, valid ? 0xFF55DDFF : 0xFFFF5555);
+
+		String unit = spec.valueType().unit();
+		int unitW = unit.isEmpty() ? 0 : font.width(unit) + 2;
+		String displayInput = editInputText;
+		boolean showCursor = ((System.currentTimeMillis() / 450L) & 1L) == 0L;
+		if (editSelectAll && !displayInput.isEmpty()) {
+			int selW = Math.min(boxW - unitW - 6, font.width(displayInput));
+			g.fill(boxX + 3, rowY + 2, boxX + 3 + selW, rowY + rowH - 2, 0x883377AA);
+		}
+		String clippedInput = font.plainSubstrByWidth(displayInput, Math.max(10, boxW - unitW - 8));
+		g.drawString(font, clippedInput, boxX + 3, rowY + 3, valid ? 0xFFFFFFFF : 0xFFFF8888, false);
+		if (showCursor && !editSelectAll) {
+			int cx = boxX + 3 + font.width(clippedInput);
+			if (cx < boxX + boxW - unitW - 2) {
+				g.vLine(cx, rowY + 2, rowY + rowH - 3, 0xFF66EEFF);
+			}
+		}
+		if (!unit.isEmpty()) {
+			g.drawString(font, unit, boxX + boxW - font.width(unit) - 3, rowY + 3, 0xFF88CCDD, false);
+		}
+
+		boolean okHov = isInside(lx, ly, okX, rowY, okW, rowH);
+		g.fill(okX, rowY, okX + okW, rowY + rowH, valid ? (okHov ? 0xFF286644 : 0xFF1B4A30) : 0xFF222630);
+		g.renderOutline(okX, rowY, okW, rowH, valid ? (okHov ? 0xFF77FFBB : 0xFF44AA77) : 0xFF3E4455);
+		g.drawString(font, "OK", okX + (okW - font.width("OK")) / 2, rowY + 3, valid ? 0xFFFFFFFF : 0xFF6E7688, false);
+
+		boolean cancelHov = isInside(lx, ly, cancelX, rowY, cancelW, rowH);
+		g.fill(cancelX, rowY, cancelX + cancelW, rowY + rowH, cancelHov ? 0xFF6E2828 : 0xFF3A1E24);
+		g.renderOutline(cancelX, rowY, cancelW, rowH, cancelHov ? 0xFFFF7766 : 0xFF884444);
+		g.drawString(font, "X", cancelX + (cancelW - font.width("X")) / 2 + 1, rowY + 3, cancelHov ? 0xFFFFFFFF : 0xFFFFAAAA, false);
+
+		if (okHov && !valid) {
+			return List.of(Component.translatable("gui.spellenginestatview.dev.invalid_number").withStyle(ChatFormatting.RED));
+		}
+		return null;
+	}
+
+	private static void handleDevBarClick(double lx, double ly, int top) {
+		int right = localW - PADDING;
+		Font font = Minecraft.getInstance().font;
+
+		if (editingAttrId != null) {
+			int rowY = top + 25;
+			int rowH = 13;
+			int cancelW = 14;
+			int okW = 22;
+			int cancelX = right - cancelW - 2;
+			int okX = cancelX - okW - 2;
+
+			if (isInside(lx, ly, okX, rowY, okW, rowH)) {
+				commitInlineEdit();
+				return;
+			}
+			if (isInside(lx, ly, cancelX, rowY, cancelW, rowH)) {
+				cancelInlineEdit();
+				return;
+			}
+			// Clicking inside the input box deselects select-all so user can append
+			editSelectAll = false;
+			return;
+		}
+
+		// Compact Dev Toolbar: [Reset All]
+		int h = DEV_BAR_HEIGHT - 2;
+		String resetLabel = Component.translatable("gui.spellenginestatview.dev.reset_all").getString();
+		int resetBtnW = Math.min(58, Math.max(40, font.width(resetLabel) + 8));
+		int resetBtnX = right - resetBtnW - 2;
+		if (countModifiedStats() > 0 && isInside(lx, ly, resetBtnX, top + 1, resetBtnW, h - 2)) {
+			if (ClientPlayNetworking.canSend(DevNetworking.EditStatPayload.TYPE)) {
+				ClientPlayNetworking.send(new DevNetworking.EditStatPayload(
+						DevNetworking.ALL_ATTRIBUTES_ID,
+						DevNetworking.ACTION_RESET_ALL,
+						0.0
+				));
+			}
+			cancelInlineEdit();
+		}
+	}
+
+	private static void handleDevStatRowClick(double lx, double ly, int listTop) {
+		Font font = Minecraft.getInstance().font;
+		int listLeft = PADDING;
+		int listRight = localW - PADDING - (maxScroll > 0 ? 5 : 0);
+		int cursorY = listTop - (int) Math.round(scrollOffset);
+
+		for (RowItem item : lastRenderedRows) {
+			if (item.sectionHeader() != null) {
+				cursorY += SECTION_ROW_HEIGHT;
+				continue;
+			}
+			StatEntry entry = item.stat();
+			if (entry != null && ly >= cursorY && ly < cursorY + STAT_ROW_HEIGHT) {
+				StatEditSpec spec = entry.editSpec();
+				if (spec == null) {
+					return;
+				}
+				int plusW = 9;
+				int plusX = listRight - plusW - 1;
+				int valW = font.width(entry.formattedValue());
+				int valBoxW = Math.max(22, valW + 6);
+				int valBoxX = plusX - valBoxW - 1;
+				int minusW = 9;
+				int minusX = valBoxX - minusW - 1;
+				int resetW = 10;
+				int resetX = minusX - resetW - 1;
+
+				if (spec.modified() && isInside(lx, ly, resetX, cursorY, resetW, STAT_ROW_HEIGHT)) {
+					if (ClientPlayNetworking.canSend(DevNetworking.EditStatPayload.TYPE)) {
+						ClientPlayNetworking.send(new DevNetworking.EditStatPayload(
+								spec.attributeId(),
+								DevNetworking.ACTION_RESET_ONE,
+								0.0
+						));
+					}
+					if (spec.attributeId().equals(editingAttrId)) {
+						cancelInlineEdit();
+					}
+					return;
+				}
+
+				if (isInside(lx, ly, plusX, cursorY, plusW, STAT_ROW_HEIGHT)) {
+					double rawDelta = spec.stepToRawDelta(1.0, Screen.hasShiftDown());
+					if (ClientPlayNetworking.canSend(DevNetworking.EditStatPayload.TYPE)) {
+						ClientPlayNetworking.send(new DevNetworking.EditStatPayload(
+								spec.attributeId(),
+								DevNetworking.ACTION_DELTA,
+								rawDelta
+						));
+					}
+					return;
+				}
+
+				if (isInside(lx, ly, minusX, cursorY, minusW, STAT_ROW_HEIGHT)) {
+					double rawDelta = spec.stepToRawDelta(-1.0, Screen.hasShiftDown());
+					if (ClientPlayNetworking.canSend(DevNetworking.EditStatPayload.TYPE)) {
+						ClientPlayNetworking.send(new DevNetworking.EditStatPayload(
+								spec.attributeId(),
+								DevNetworking.ACTION_DELTA,
+								rawDelta
+						));
+					}
+					return;
+				}
+
+				// Clicking value box or row opens inline editor
+				if (isInside(lx, ly, listLeft, cursorY, listRight - listLeft, STAT_ROW_HEIGHT)) {
+					editingAttrId = spec.attributeId();
+					editingLabel = StatIconRenderer.stripLeadingPackGlyphs(entry.label().getString());
+					editInputText = spec.formatForInput();
+					editSelectAll = true;
+				}
+				return;
+			}
+			cursorY += STAT_ROW_HEIGHT;
+		}
+	}
+
+	private static boolean handleInlineEditKey(int keyCode, int modifiers) {
+		StatEditSpec spec = findEditingSpec();
+		if (spec == null) {
+			cancelInlineEdit();
+			return true;
+		}
+
+		if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+			cancelInlineEdit();
+			return false;
+		}
+		if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+			commitInlineEdit();
+			return false;
+		}
+		if (keyCode == GLFW.GLFW_KEY_BACKSPACE) {
+			if (editSelectAll) {
+				editInputText = "";
+				editSelectAll = false;
+			} else if (!editInputText.isEmpty()) {
+				editInputText = editInputText.substring(0, editInputText.length() - 1);
+			}
+			return false;
+		}
+		if (keyCode == GLFW.GLFW_KEY_DELETE) {
+			editInputText = "";
+			editSelectAll = false;
+			return false;
+		}
+		if (keyCode == GLFW.GLFW_KEY_A && (modifiers & GLFW.GLFW_MOD_CONTROL) != 0) {
+			editSelectAll = true;
+			return false;
+		}
+
+		// Digits 0-9 (top row & numpad)
+		char digit = 0;
+		if (keyCode >= GLFW.GLFW_KEY_0 && keyCode <= GLFW.GLFW_KEY_9) {
+			digit = (char) ('0' + (keyCode - GLFW.GLFW_KEY_0));
+		} else if (keyCode >= GLFW.GLFW_KEY_KP_0 && keyCode <= GLFW.GLFW_KEY_KP_9) {
+			digit = (char) ('0' + (keyCode - GLFW.GLFW_KEY_KP_0));
+		}
+		if (digit != 0) {
+			if (editSelectAll) {
+				editInputText = String.valueOf(digit);
+				editSelectAll = false;
+			} else if (editInputText.length() < 12) {
+				editInputText += digit;
+			}
+			return false;
+		}
+
+		// Decimal point (only if allowed by ValueType)
+		if ((keyCode == GLFW.GLFW_KEY_PERIOD || keyCode == GLFW.GLFW_KEY_KP_DECIMAL) && spec.valueType().allowsDecimal()) {
+			if (editSelectAll) {
+				editInputText = "0.";
+				editSelectAll = false;
+			} else if (!editInputText.contains(".") && editInputText.length() < 12) {
+				editInputText = editInputText.isEmpty() || editInputText.equals("-") ? editInputText + "0." : editInputText + ".";
+			}
+			return false;
+		}
+
+		// Minus sign at start
+		if (keyCode == GLFW.GLFW_KEY_MINUS || keyCode == GLFW.GLFW_KEY_KP_SUBTRACT) {
+			if (editSelectAll) {
+				editInputText = "-";
+				editSelectAll = false;
+			} else if (editInputText.isEmpty()) {
+				editInputText = "-";
+			}
+			return false;
+		}
+
+		// Block inventory hotkeys (like 'E') while editing a stat value
+		return false;
+	}
+
+	private static Double parseEditInput(StatEditSpec spec) {
+		if (editInputText == null || editInputText.isBlank() || editInputText.equals("-") || editInputText.equals(".") || editInputText.equals("-.")) {
+			return null;
+		}
+		try {
+			double parsed = Double.parseDouble(editInputText.trim());
+			if (!Double.isFinite(parsed)) {
+				return null;
+			}
+			if (!spec.valueType().allowsDecimal() && Math.abs(parsed - Math.rint(parsed)) > 1.0e-6) {
+				return null;
+			}
+			return parsed;
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	private static void commitInlineEdit() {
+		StatEditSpec spec = findEditingSpec();
+		if (spec == null) {
+			cancelInlineEdit();
+			return;
+		}
+		Double typedDisplay = parseEditInput(spec);
+		if (typedDisplay == null) {
+			return;
+		}
+		double targetRaw = spec.toTargetRaw(typedDisplay);
+		if (ClientPlayNetworking.canSend(DevNetworking.EditStatPayload.TYPE)) {
+			ClientPlayNetworking.send(new DevNetworking.EditStatPayload(
+					spec.attributeId(),
+					DevNetworking.ACTION_SET,
+					targetRaw
+			));
+		}
+		cancelInlineEdit();
 	}
 
 	private static String truncate(Font font, String text, int maxWidth) {

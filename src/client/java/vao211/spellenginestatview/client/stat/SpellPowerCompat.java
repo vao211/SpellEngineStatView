@@ -63,7 +63,8 @@ public final class SpellPowerCompat {
 							Component.translatable("stat.spellenginestatview.spell_crit").withStyle(ChatFormatting.LIGHT_PURPLE),
 							Component.translatable("stat.spellenginestatview.spell_crit.desc").withStyle(ChatFormatting.GRAY),
 							Component.translatable("stat.spellenginestatview.tooltip.current", StatFormat.percent(spellCritChancePct)).withStyle(ChatFormatting.AQUA)
-					)
+					),
+					StatEditSpec.of(player, SpellPowerMechanics.CRITICAL_CHANCE.attributeEntry, StatEditSpec.ValueType.PERCENT, spellCritChancePct, 1.0, 5.0)
 			));
 		}
 
@@ -81,7 +82,8 @@ public final class SpellPowerCompat {
 							Component.translatable("stat.spellenginestatview.spell_crit_damage").withStyle(ChatFormatting.LIGHT_PURPLE),
 							Component.translatable("stat.spellenginestatview.spell_crit_damage.desc").withStyle(ChatFormatting.GRAY),
 							Component.translatable("stat.spellenginestatview.tooltip.multiplier", StatFormat.number(spellCritDamagePct / 100.0) + "x").withStyle(ChatFormatting.AQUA)
-					)
+					),
+					StatEditSpec.of(player, SpellPowerMechanics.CRITICAL_DAMAGE.attributeEntry, StatEditSpec.ValueType.PERCENT, spellCritDamagePct, 1.0, 10.0)
 			));
 		}
 
@@ -99,7 +101,8 @@ public final class SpellPowerCompat {
 							Component.translatable("stat.spellenginestatview.spell_haste").withStyle(ChatFormatting.LIGHT_PURPLE),
 							Component.translatable("stat.spellenginestatview.spell_haste.desc").withStyle(ChatFormatting.GRAY),
 							Component.translatable("stat.spellenginestatview.tooltip.cast_speed", StatFormat.percent(100.0 + spellHasteBonusPct)).withStyle(ChatFormatting.AQUA)
-					)
+					),
+					StatEditSpec.of(player, SpellPowerMechanics.HASTE.attributeEntry, StatEditSpec.ValueType.SIGNED_PERCENT, spellHasteBonusPct, 1.0, 5.0)
 			));
 		}
 
@@ -118,7 +121,8 @@ public final class SpellPowerCompat {
 					List.of(
 							Component.translatable("stat.spellenginestatview.spell_resistance").withStyle(ChatFormatting.AQUA),
 							Component.translatable("stat.spellenginestatview.spell_resistance.desc").withStyle(ChatFormatting.GRAY)
-					)
+					),
+					StatEditSpec.of(player, resistHolder, StatEditSpec.ValueType.DECIMAL, resist, 1.0, 1.0)
 			));
 		}
 	}
@@ -127,7 +131,8 @@ public final class SpellPowerCompat {
 		var genericAttr = SpellSchools.GENERIC.attributeEntry;
 		if (!cfg.isBuiltInHidden("spell_power:generic")
 				&& genericAttr != null && player.getAttributes().hasAttribute(genericAttr)) {
-			double genericBonusPct = (player.getAttributeValue(genericAttr) / SpellSchools.GENERIC.attributeBaseValue() - 1.0) * 100.0;
+			double genericBase = SpellSchools.GENERIC.attributeBaseValue();
+			double genericBonusPct = (player.getAttributeValue(genericAttr) / genericBase - 1.0) * 100.0;
 			if (Math.abs(genericBonusPct) > 0.05) {
 				out.add(new StatEntry(
 						StatCategory.SPELL_POWER,
@@ -140,7 +145,8 @@ public final class SpellPowerCompat {
 						List.of(
 								Component.translatable("stat.spellenginestatview.school.generic_bonus").withStyle(ChatFormatting.LIGHT_PURPLE),
 								Component.translatable("stat.spellenginestatview.school.generic_bonus.desc").withStyle(ChatFormatting.GRAY)
-						)
+						),
+						StatEditSpec.of(player, genericAttr, StatEditSpec.ValueType.SIGNED_PERCENT, genericBonusPct, genericBase / 100.0, 5.0)
 				));
 			}
 		}
@@ -174,7 +180,8 @@ public final class SpellPowerCompat {
 							List.of(
 									Component.translatable(spec.labelKey()).withStyle(style -> style.withColor(spec.color() & 0xFFFFFF)),
 									Component.translatable("stat.spellenginestatview.tooltip.current", StatFormat.number(val)).withStyle(ChatFormatting.WHITE)
-							)
+							),
+							StatEditSpec.of(player, fallbackAttr.get(), StatEditSpec.ValueType.DECIMAL, val, 1.0, 1.0)
 					));
 				} else {
 					out.add(new StatEntry(
@@ -282,6 +289,15 @@ public final class SpellPowerCompat {
 			).withStyle(ChatFormatting.GRAY));
 		}
 
+		double rawPerUnit = 1.0;
+		var genericAttr = SpellSchools.GENERIC.attributeEntry;
+		if (genericAttr != null && player.getAttributes().hasAttribute(genericAttr)) {
+			double mult = player.getAttributeValue(genericAttr) / SpellSchools.GENERIC.attributeBaseValue();
+			if (mult > 0.01) {
+				rawPerUnit = 1.0 / mult;
+			}
+		}
+
 		out.add(new StatEntry(
 				StatCategory.SPELL_POWER,
 				icon,
@@ -290,7 +306,8 @@ public final class SpellPowerCompat {
 				StatFormat.number(nonCrit),
 				active ? color : 0xFFB8C0CC,
 				active,
-				tooltip
+				tooltip,
+				StatEditSpec.of(player, attrEntry, StatEditSpec.ValueType.DECIMAL, nonCrit, rawPerUnit, 1.0)
 		));
 	}
 
