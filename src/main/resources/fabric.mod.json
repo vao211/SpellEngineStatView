@@ -1,0 +1,46 @@
+{
+	"schemaVersion": 1,
+	"id": "spellenginestatview",
+	"version": "${version}",
+	"name": "Spell Engine Stat View",
+	"description": "Displays character stats from Vanilla, Critical Strike, Spell Power, and Spell Engine inside the Inventory screen.",
+	"authors": [
+		"vao211"
+	],
+	"contact": {
+		"homepage": "https://fabricmc.net/"
+	},
+	"license": "All-Rights-Reserved",
+	"icon": "assets/spellenginestatview/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"vao211.spellenginestatview.SpellEngineStatView"
+		],
+		"client": [
+			"vao211.spellenginestatview.client.SpellEngineStatViewClient"
+		],
+		"fabric-datagen": [
+			"vao211.spellenginestatview.client.SpellEngineStatViewDataGenerator"
+		]
+	},
+	"mixins": [
+		"spellenginestatview.mixins.json",
+		{
+			"config": "spellenginestatview.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.16.3",
+		"minecraft": "~1.21.1",
+		"java": ">=21",
+		"fabric-api": "*"
+	},
+	"suggests": {
+		"spell_engine": "*",
+		"spell_power": "*",
+		"critical_strike": "*",
+		"extraspellattributes": "*"
+	}
+}

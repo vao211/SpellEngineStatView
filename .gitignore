@@ -1,0 +1,65 @@
+# ==========================================
+# Gradle & Build Artifacts
+# ==========================================
+.gradle/
+build/
+out/
+tmp/
+classes/
+reports/
+loom-cache/
+processIncludeJars/
+
+# Gradle wrapper JAR should NOT be ignored
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# ==========================================
+# Minecraft Runtime (Fabric Loom / Client Run)
+# ==========================================
+run/
+runClient/
+runServer/
+runData/
+*.launch
+
+# ==========================================
+# Dependencies (Optional)
+# Giữ lại folder libs nhưng bỏ qua các jar nặng nếu không muốn ném lên Git
+# Nếu bạn MUỐN lưu thư viện mods vào GitHub thì xóa dòng 'libs/*.jar'
+# ==========================================
+libs/*.jar
+
+# ==========================================
+# IDEs & Editors
+# ==========================================
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Visual Studio Code
+.vscode/
+
+# Eclipse
+.settings/
+.classpath
+.project
+bin/
+
+# ==========================================
+# OS & System Junk
+# ==========================================
+.DS_Store
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# ==========================================
+# Java Crash Logs & Memory Dumps
+# ==========================================
+hs_err_*.log
+replay_*.log
+*.hprof
+*.jfr
