@@ -11,6 +11,7 @@ loom-cache/
 processIncludeJars/
 .antigravityignore
 GEMINI.md
+libs/*
 
 # Gradle wrapper JAR should NOT be ignored
 *.jar
