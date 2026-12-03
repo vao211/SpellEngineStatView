@@ -13,9 +13,10 @@ processIncludeJars/
 GEMINI.md
 libs/*
 
-# Gradle wrapper JAR should NOT be ignored
+# Gradle wrapper JAR & libs/ JARs should NOT be ignored
 *.jar
 !gradle/wrapper/gradle-wrapper.jar
+!libs/*.jar
 
 # ==========================================
 # Minecraft Runtime (Fabric Loom / Client Run)
