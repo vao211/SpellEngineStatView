@@ -20,7 +20,7 @@ public final class SpellEngineCompat {
 				&& evasion != null && evasion.entry != null && player.getAttributes().hasAttribute(evasion.entry)) {
 			double evasionPct = evasion.asChance(player.getAttributeValue(evasion.entry)) * 100.0;
 			out.add(new StatEntry(
-					StatCategory.SPELL_ENGINE,
+					StatCategory.BASIC,
 					StatIcon.item(Items.FEATHER),
 					0xFF80FFAA,
 					Component.translatable("stat.spellenginestatview.evasion_chance"),
@@ -40,7 +40,7 @@ public final class SpellEngineCompat {
 				&& healingTaken != null && healingTaken.entry != null && player.getAttributes().hasAttribute(healingTaken.entry)) {
 			double healingPct = healingTaken.asMultiplier(player.getAttributeValue(healingTaken.entry)) * 100.0;
 			out.add(new StatEntry(
-					StatCategory.SPELL_ENGINE,
+					StatCategory.BASIC,
 					StatIcon.effectOrItem(MobEffects.REGENERATION, Items.GOLDEN_APPLE),
 					0xFF77EE88,
 					Component.translatable("stat.spellenginestatview.healing_taken"),
@@ -66,7 +66,7 @@ public final class SpellEngineCompat {
 				valueColor = 0xFFFF6666;
 			}
 			out.add(new StatEntry(
-					StatCategory.SPELL_ENGINE,
+					StatCategory.BASIC,
 					StatIcon.effectOrItem(MobEffects.DAMAGE_RESISTANCE, Items.IRON_CHESTPLATE),
 					0xFFFF8888,
 					Component.translatable("stat.spellenginestatview.damage_taken"),

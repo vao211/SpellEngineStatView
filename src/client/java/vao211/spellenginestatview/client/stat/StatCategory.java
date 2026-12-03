@@ -1,9 +1,11 @@
 package vao211.spellenginestatview.client.stat;
 
 public enum StatCategory {
-	COMBAT("stat.spellenginestatview.section.combat", 0xFFE6B85C),
-	SPELL_ENGINE("stat.spellenginestatview.section.spell_engine", 0xFFC58AF9),
-	SPELL_POWER("stat.spellenginestatview.section.spell_power", 0xFF66D9EF),
+	BASIC("stat.spellenginestatview.section.basic", 0xFFE6B85C),
+	MAGE("stat.spellenginestatview.section.mage", 0xFFC58AF9),
+	ARCHER("stat.spellenginestatview.section.archer", 0xFF7CE87C),
+	RAGE("stat.spellenginestatview.section.rage", 0xFFFF5555),
+	WITCHER("stat.spellenginestatview.section.witcher", 0xFFD4AF37),
 	CUSTOM("stat.spellenginestatview.section.custom", 0xFF80E27E);
 
 	private final String translationKey;
@@ -26,10 +28,17 @@ public enum StatCategory {
 		if (name == null || name.isBlank()) {
 			return CUSTOM;
 		}
-		try {
-			return StatCategory.valueOf(name.trim().toUpperCase());
-		} catch (IllegalArgumentException ignored) {
-			return CUSTOM;
-		}
+		String upper = name.trim().toUpperCase();
+		return switch (upper) {
+			case "COMBAT" -> BASIC;
+			case "SPELL_ENGINE", "SPELL_POWER" -> MAGE;
+			default -> {
+				try {
+					yield StatCategory.valueOf(upper);
+				} catch (IllegalArgumentException ignored) {
+					yield CUSTOM;
+				}
+			}
+		};
 	}
 }

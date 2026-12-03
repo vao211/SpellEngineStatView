@@ -12,9 +12,11 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import vao211.spellenginestatview.SpellEngineStatView;
 import vao211.spellenginestatview.config.ModConfig;
+import vao211.spellenginestatview.dev.DevStatManager;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -63,6 +65,8 @@ public final class StatCollector {
 		}
 
 		collectBerserkerRage(player, entries, cfg);
+		collectArcherStats(player, entries, cfg);
+		collectWitcherStats(player, entries, cfg);
 
 		if (FabricLoader.getInstance().isModLoaded("spell_power")) {
 			try {
@@ -115,7 +119,7 @@ public final class StatCollector {
 			}
 
 			out.add(new StatEntry(
-					StatCategory.COMBAT,
+					StatCategory.BASIC,
 					StatIcon.guiSprite("hud/heart/full", "hud/heart/container", Items.GOLDEN_APPLE),
 					0xFFFF5555,
 					Component.translatable("stat.spellenginestatview.max_health"),
@@ -131,7 +135,7 @@ public final class StatCollector {
 		if (!cfg.isBuiltInHidden("minecraft:generic.armor")) {
 			double armor = player.getAttributeValue(Attributes.ARMOR);
 			out.add(new StatEntry(
-					StatCategory.COMBAT,
+					StatCategory.BASIC,
 					StatIcon.guiSprite("hud/armor_full", null, Items.IRON_CHESTPLATE),
 					0xFFB8C8D8,
 					Component.translatable("stat.spellenginestatview.armor"),
@@ -150,7 +154,7 @@ public final class StatCollector {
 		if (!cfg.isBuiltInHidden("minecraft:generic.armor_toughness")) {
 			double toughness = player.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
 			out.add(new StatEntry(
-					StatCategory.COMBAT,
+					StatCategory.BASIC,
 					StatIcon.item(Items.DIAMOND_CHESTPLATE),
 					0xFF55E0FF,
 					Component.translatable("stat.spellenginestatview.armor_toughness"),
@@ -179,7 +183,7 @@ public final class StatCollector {
 			}
 
 			out.add(new StatEntry(
-					StatCategory.COMBAT,
+					StatCategory.BASIC,
 					StatIcon.item(Items.IRON_SWORD),
 					0xFFFF9944,
 					Component.translatable("stat.spellenginestatview.attack_damage"),
@@ -198,7 +202,7 @@ public final class StatCollector {
 					: 4.0;
 			double cooldownSec = attackSpeed > 0.001 ? (1.0 / attackSpeed) : 0.0;
 			out.add(new StatEntry(
-					StatCategory.COMBAT,
+					StatCategory.BASIC,
 					StatIcon.effectOrItem(MobEffects.DIG_SPEED, Items.GOLDEN_SWORD),
 					0xFF66EE77,
 					Component.translatable("stat.spellenginestatview.attack_speed"),
@@ -224,7 +228,7 @@ public final class StatCollector {
 			String moveText = StatFormat.speed(moveSpeed) + " (" + StatFormat.percent(movePct) + ")";
 
 			out.add(new StatEntry(
-					StatCategory.COMBAT,
+					StatCategory.BASIC,
 					StatIcon.effectOrItem(MobEffects.MOVEMENT_SPEED, Items.LEATHER_BOOTS),
 					0xFF66CCFF,
 					Component.translatable("stat.spellenginestatview.movement_speed"),
@@ -290,7 +294,7 @@ public final class StatCollector {
 					? 1.0
 					: (Math.abs(def - 1.0) < 0.01 ? 0.01 : ((raw > 0.0 && raw <= 2.0) ? 0.01 : 1.0));
 			out.add(new StatEntry(
-					StatCategory.COMBAT,
+					StatCategory.RAGE,
 					icon,
 					0xFFFF4444,
 					Component.translatable("stat.spellenginestatview.rage_power"),
@@ -310,7 +314,7 @@ public final class StatCollector {
 				if (school != null) {
 					double val = net.spell_power.api.SpellPower.getSpellPower(school, player).nonCriticalValue();
 					out.add(new StatEntry(
-							StatCategory.COMBAT,
+							StatCategory.RAGE,
 							icon,
 							0xFFFF4444,
 							Component.translatable("stat.spellenginestatview.rage_power"),
@@ -331,7 +335,7 @@ public final class StatCollector {
 
 		// Safe fallback when More RPG Library / Berserker is not installed yet
 		out.add(new StatEntry(
-				StatCategory.COMBAT,
+				StatCategory.RAGE,
 				icon,
 				0xFFFF4444,
 				Component.translatable("stat.spellenginestatview.rage_power"),
@@ -344,6 +348,156 @@ public final class StatCollector {
 						Component.translatable("stat.spellenginestatview.rage_power.missing").withStyle(ChatFormatting.DARK_GRAY)
 				)
 		));
+	}
+
+	private static void collectArcherStats(LocalPlayer player, List<StatEntry> out, ModConfig cfg) {
+		List<Holder.Reference<Attribute>> archerAttrs = BuiltInRegistries.ATTRIBUTE.holders()
+				.filter(h -> isArcherAttributeId(h.key().location()))
+				.sorted(Comparator.comparing(h -> h.key().location().toString()))
+				.toList();
+		for (Holder.Reference<Attribute> holder : archerAttrs) {
+			ResourceLocation id = holder.key().location();
+			String key = id.toString();
+			if (cfg.isBuiltInHidden(key) || !player.getAttributes().hasAttribute(holder)) {
+				continue;
+			}
+			addAutoAttributeEntry(player, out, holder, StatCategory.ARCHER, pickArcherIcon(id), 0xFF7CE87C);
+		}
+	}
+
+	private static void collectWitcherStats(LocalPlayer player, List<StatEntry> out, ModConfig cfg) {
+		List<Holder.Reference<Attribute>> witcherAttrs = BuiltInRegistries.ATTRIBUTE.holders()
+				.filter(h -> isWitcherAttributeId(h.key().location()))
+				.sorted(Comparator.comparing(h -> h.key().location().toString()))
+				.toList();
+		for (Holder.Reference<Attribute> holder : witcherAttrs) {
+			ResourceLocation id = holder.key().location();
+			String key = id.toString();
+			if (cfg.isBuiltInHidden(key) || !player.getAttributes().hasAttribute(holder)) {
+				continue;
+			}
+			addAutoAttributeEntry(player, out, holder, StatCategory.WITCHER, pickWitcherIcon(id), 0xFFD4AF37);
+		}
+	}
+
+	private static void addAutoAttributeEntry(
+			LocalPlayer player,
+			List<StatEntry> out,
+			Holder.Reference<Attribute> holder,
+			StatCategory category,
+			StatIcon icon,
+			int color
+	) {
+		ResourceLocation id = holder.key().location();
+		double rawDef = holder.value().getDefaultValue();
+		boolean dynamicNanBase = Double.isNaN(rawDef);
+		double def = dynamicNanBase ? 1.0 : rawDef;
+		double raw = DevStatManager.getEffectiveAttributeValue(player.getAttribute(holder));
+
+		double displayVal = computeDisplayValue(raw, rawDef, ModConfig.DisplayMode.AUTO);
+		String formatted = formatCustomValue(raw, rawDef, ModConfig.DisplayMode.AUTO);
+		boolean changed = Math.abs(raw - def) > 0.005;
+		Component label = resolveDefaultAttributeLabel(id, holder.value());
+		StatEditSpec editSpec = buildCustomEditSpec(player, holder, displayVal, rawDef, ModConfig.DisplayMode.AUTO);
+
+		out.add(new StatEntry(
+				category,
+				icon,
+				color,
+				label,
+				formatted,
+				changed ? color : 0xFFE8E8E8,
+				changed,
+				List.of(
+						label.copy().withStyle(style -> style.withColor(color & 0xFFFFFF)),
+						Component.literal(id.toString()).withStyle(ChatFormatting.DARK_GRAY),
+						Component.translatable("stat.spellenginestatview.tooltip.current", formatted).withStyle(ChatFormatting.WHITE)
+				),
+				editSpec
+		));
+	}
+
+	public static boolean isArcherAttributeId(ResourceLocation id) {
+		if (id == null) {
+			return false;
+		}
+		String ns = id.getNamespace();
+		return "ranged_weapon".equals(ns) || "archers".equals(ns);
+	}
+
+	public static boolean isWitcherAttributeId(ResourceLocation id) {
+		if (id == null) {
+			return false;
+		}
+		String ns = id.getNamespace();
+		if ("witcher_rpg".equals(ns) || "witcher".equals(ns)) {
+			return true;
+		}
+		String path = id.getPath();
+		return path.contains("adrenaline") || path.contains("toxicity") || path.contains("sign_intensity");
+	}
+
+	private static StatIcon pickArcherIcon(ResourceLocation id) {
+		String path = id.getPath();
+		Item fallback = Items.BOW;
+		if (path.contains("haste") || path.contains("pull") || path.contains("draw")) {
+			fallback = Items.CROSSBOW;
+		} else if (path.contains("velocity") || path.contains("arrow")) {
+			fallback = Items.ARROW;
+		}
+		return StatIcon.effectIdOrItem(id, fallback, true);
+	}
+
+	private static StatIcon pickWitcherIcon(ResourceLocation id) {
+		String path = id.getPath();
+		Item fallback = Items.IRON_SWORD;
+		if (path.contains("sign") || path.contains("igni") || path.contains("aard") || path.contains("quen") || path.contains("yrden") || path.contains("axii")) {
+			fallback = Items.BLAZE_POWDER;
+		} else if (path.contains("toxicity") || path.contains("potion")) {
+			fallback = Items.POTION;
+		} else if (path.contains("adrenaline")) {
+			fallback = Items.REDSTONE;
+		}
+		return StatIcon.effectIdOrItem(id, fallback, true);
+	}
+
+	public record BuiltInStatDef(String key, Component label, StatCategory category, ResourceLocation attributeId) {
+	}
+
+	public static List<BuiltInStatDef> getBuiltInStatDefs() {
+		List<BuiltInStatDef> defs = new ArrayList<>();
+		defs.add(new BuiltInStatDef("minecraft:generic.max_health", Component.translatable("stat.spellenginestatview.max_health"), StatCategory.BASIC, ResourceLocation.withDefaultNamespace("generic.max_health")));
+		defs.add(new BuiltInStatDef("minecraft:generic.armor", Component.translatable("stat.spellenginestatview.armor"), StatCategory.BASIC, ResourceLocation.withDefaultNamespace("generic.armor")));
+		defs.add(new BuiltInStatDef("minecraft:generic.armor_toughness", Component.translatable("stat.spellenginestatview.armor_toughness"), StatCategory.BASIC, ResourceLocation.withDefaultNamespace("generic.armor_toughness")));
+		defs.add(new BuiltInStatDef("minecraft:generic.attack_damage", Component.translatable("stat.spellenginestatview.attack_damage"), StatCategory.BASIC, ResourceLocation.withDefaultNamespace("generic.attack_damage")));
+		defs.add(new BuiltInStatDef("minecraft:generic.attack_speed", Component.translatable("stat.spellenginestatview.attack_speed"), StatCategory.BASIC, ResourceLocation.withDefaultNamespace("generic.attack_speed")));
+		defs.add(new BuiltInStatDef("minecraft:generic.movement_speed", Component.translatable("stat.spellenginestatview.movement_speed"), StatCategory.BASIC, ResourceLocation.withDefaultNamespace("generic.movement_speed")));
+		defs.add(new BuiltInStatDef("critical_strike:chance", Component.translatable("stat.spellenginestatview.crit_rate"), StatCategory.BASIC, ResourceLocation.fromNamespaceAndPath("critical_strike", "chance")));
+		defs.add(new BuiltInStatDef("critical_strike:damage", Component.translatable("stat.spellenginestatview.crit_damage"), StatCategory.BASIC, ResourceLocation.fromNamespaceAndPath("critical_strike", "damage")));
+		defs.add(new BuiltInStatDef("spell_engine:evasion_chance", Component.translatable("stat.spellenginestatview.evasion_chance"), StatCategory.BASIC, ResourceLocation.fromNamespaceAndPath("spell_engine", "evasion_chance")));
+		defs.add(new BuiltInStatDef("spell_engine:healing_taken", Component.translatable("stat.spellenginestatview.healing_taken"), StatCategory.BASIC, ResourceLocation.fromNamespaceAndPath("spell_engine", "healing_taken")));
+		defs.add(new BuiltInStatDef("spell_engine:damage_taken", Component.translatable("stat.spellenginestatview.damage_taken"), StatCategory.BASIC, ResourceLocation.fromNamespaceAndPath("spell_engine", "damage_taken")));
+
+		defs.add(new BuiltInStatDef("spell_power:critical_chance", Component.translatable("stat.spellenginestatview.spell_crit"), StatCategory.MAGE, ResourceLocation.fromNamespaceAndPath("spell_power", "critical_chance")));
+		defs.add(new BuiltInStatDef("spell_power:critical_damage", Component.translatable("stat.spellenginestatview.spell_crit_damage"), StatCategory.MAGE, ResourceLocation.fromNamespaceAndPath("spell_power", "critical_damage")));
+		defs.add(new BuiltInStatDef("spell_power:haste", Component.translatable("stat.spellenginestatview.spell_haste"), StatCategory.MAGE, ResourceLocation.fromNamespaceAndPath("spell_power", "haste")));
+		defs.add(new BuiltInStatDef("spell_power:resistance.generic", Component.translatable("stat.spellenginestatview.spell_resistance"), StatCategory.MAGE, ResourceLocation.fromNamespaceAndPath("spell_power", "resistance.generic")));
+		defs.add(new BuiltInStatDef("spell_power:generic", Component.translatable("stat.spellenginestatview.school.generic_bonus"), StatCategory.MAGE, ResourceLocation.fromNamespaceAndPath("spell_power", "generic")));
+		for (String school : List.of("frost", "fire", "arcane", "air", "earth", "water", "healing", "soul", "lightning")) {
+			defs.add(new BuiltInStatDef("spell_power:" + school, Component.translatable("stat.spellenginestatview.school." + school), StatCategory.MAGE, ResourceLocation.fromNamespaceAndPath("spell_power", school)));
+		}
+
+		defs.add(new BuiltInStatDef("berserker:rage", Component.translatable("stat.spellenginestatview.rage_power"), StatCategory.RAGE, null));
+
+		for (Holder.Reference<Attribute> holder : BuiltInRegistries.ATTRIBUTE.holders().toList()) {
+			ResourceLocation id = holder.key().location();
+			if (isArcherAttributeId(id)) {
+				defs.add(new BuiltInStatDef(id.toString(), resolveDefaultAttributeLabel(id, holder.value()), StatCategory.ARCHER, id));
+			} else if (isWitcherAttributeId(id)) {
+				defs.add(new BuiltInStatDef(id.toString(), resolveDefaultAttributeLabel(id, holder.value()), StatCategory.WITCHER, id));
+			}
+		}
+		return defs;
 	}
 
 	private static Holder.Reference<Attribute> findRageAttribute() {
@@ -375,7 +529,7 @@ public final class StatCollector {
 				continue;
 			}
 			ResourceLocation attrId = ResourceLocation.tryParse(custom.attributeId.trim());
-			if (attrId == null) {
+			if (attrId == null || isArcherAttributeId(attrId) || isWitcherAttributeId(attrId)) {
 				continue;
 			}
 			Optional<Holder.Reference<Attribute>> holderOpt = BuiltInRegistries.ATTRIBUTE.getHolder(attrId);
@@ -383,18 +537,20 @@ public final class StatCollector {
 				continue;
 			}
 			Holder.Reference<Attribute> holder = holderOpt.get();
+			double rawDef = holder.value().getDefaultValue();
+			boolean dynamicNanBase = Double.isNaN(rawDef);
+			double def = dynamicNanBase ? 1.0 : rawDef;
 			double raw = player.getAttributes().hasAttribute(holder)
-					? player.getAttributeValue(holder)
-					: holder.value().getDefaultValue();
-			double def = holder.value().getDefaultValue();
+					? DevStatManager.getEffectiveAttributeValue(player.getAttribute(holder))
+					: def;
 
 			ModConfig.DisplayMode mode = custom.parsedDisplayMode();
-			double effectiveVal = computeDisplayValue(raw, def, mode);
+			double effectiveVal = computeDisplayValue(raw, rawDef, mode);
 			if (custom.hideIfZero && Math.abs(effectiveVal) < 0.005) {
 				continue;
 			}
 
-			String formatted = formatCustomValue(raw, def, mode);
+			String formatted = formatCustomValue(raw, rawDef, mode);
 			Component label;
 			if (custom.label != null && !custom.label.isBlank()) {
 				String trimmedLabel = custom.label.trim();
@@ -402,7 +558,7 @@ public final class StatCollector {
 						? Component.translatable(trimmedLabel)
 						: Component.literal(trimmedLabel);
 			} else {
-				label = Component.translatable(holder.value().getDescriptionId());
+				label = resolveDefaultAttributeLabel(attrId, holder.value());
 			}
 
 			StatCategory category = StatCategory.fromConfig(custom.category);
@@ -410,7 +566,7 @@ public final class StatCollector {
 			StatIcon icon = StatIcon.fromConfigString(custom.icon, attrId, Items.AMETHYST_SHARD);
 			boolean changed = Math.abs(raw - def) > 0.005;
 
-			StatEditSpec customEdit = buildCustomEditSpec(player, holder, effectiveVal, def, mode);
+			StatEditSpec customEdit = buildCustomEditSpec(player, holder, effectiveVal, rawDef, mode);
 			out.add(new StatEntry(
 					category,
 					icon,
@@ -429,26 +585,48 @@ public final class StatCollector {
 		}
 	}
 
+	public static Component resolveDefaultAttributeLabel(ResourceLocation attrId, Attribute attr) {
+		if (attrId != null && "extraspellattributes".equals(attrId.getNamespace())) {
+			switch (attrId.getPath()) {
+				case "evasion_chance":
+					return Component.translatable("stat.spellenginestatview.esa.evasion_chance");
+				case "evasion_rating":
+					return Component.translatable("stat.spellenginestatview.esa.evasion_rating");
+				case "suppression_chance":
+					return Component.translatable("stat.spellenginestatview.esa.suppression_chance");
+				case "suppression_rating":
+					return Component.translatable("stat.spellenginestatview.esa.suppression_rating");
+				default:
+					break;
+			}
+		}
+		return Component.translatable(attr.getDescriptionId());
+	}
+
 	private static StatEditSpec buildCustomEditSpec(
 			LocalPlayer player, Holder.Reference<Attribute> holder, double displayVal, double def, ModConfig.DisplayMode mode
 	) {
 		return switch (mode) {
-			case AUTO -> Math.abs(def - 100.0) < 0.01
-					? StatEditSpec.of(player, holder, StatEditSpec.ValueType.PERCENT, displayVal, 1.0, 5.0)
-					: StatEditSpec.of(player, holder, StatEditSpec.ValueType.DECIMAL, displayVal, 1.0, 1.0);
+			case AUTO -> Double.isNaN(def)
+					? StatEditSpec.of(player, holder, StatEditSpec.ValueType.PERCENT, displayVal, 0.01, 5.0)
+					: (Math.abs(def - 100.0) < 0.01
+							? StatEditSpec.of(player, holder, StatEditSpec.ValueType.PERCENT, displayVal, 1.0, 5.0)
+							: StatEditSpec.of(player, holder, StatEditSpec.ValueType.DECIMAL, displayVal, 1.0, 1.0));
 			case NUMBER -> StatEditSpec.of(player, holder, StatEditSpec.ValueType.DECIMAL, displayVal, 1.0, 1.0);
 			case PERCENT_FROM_100, MULTIPLIER_FROM_100 ->
 					StatEditSpec.of(player, holder, StatEditSpec.ValueType.PERCENT, displayVal, 1.0, 5.0);
 			case PERCENT_0_TO_1 ->
 					StatEditSpec.of(player, holder, StatEditSpec.ValueType.PERCENT, displayVal, 0.01, 5.0);
 			case PERCENT_BASE_1 ->
-					StatEditSpec.of(player, holder, StatEditSpec.ValueType.SIGNED_PERCENT, displayVal, 0.01, 5.0);
+					StatEditSpec.of(player, holder, StatEditSpec.ValueType.PERCENT, displayVal, 0.01, 5.0);
 		};
 	}
 
 	private static double computeDisplayValue(double raw, double def, ModConfig.DisplayMode mode) {
 		return switch (mode) {
-			case AUTO -> Math.abs(def - 100.0) < 0.01 ? (raw - 100.0) : raw;
+			case AUTO -> Double.isNaN(def)
+					? (raw - 1.0) * 100.0
+					: (Math.abs(def - 100.0) < 0.01 ? (raw - 100.0) : raw);
 			case NUMBER -> raw;
 			case PERCENT_FROM_100 -> raw - 100.0;
 			case MULTIPLIER_FROM_100 -> raw;
@@ -459,9 +637,11 @@ public final class StatCollector {
 
 	private static String formatCustomValue(double raw, double def, ModConfig.DisplayMode mode) {
 		return switch (mode) {
-			case AUTO -> Math.abs(def - 100.0) < 0.01
-					? StatFormat.percent(raw - 100.0)
-					: StatFormat.number(raw);
+			case AUTO -> Double.isNaN(def)
+					? StatFormat.percent((raw - 1.0) * 100.0)
+					: (Math.abs(def - 100.0) < 0.01
+							? StatFormat.percent(raw - 100.0)
+							: StatFormat.number(raw));
 			case NUMBER -> StatFormat.number(raw);
 			case PERCENT_FROM_100 -> StatFormat.percent(raw - 100.0);
 			case MULTIPLIER_FROM_100 -> StatFormat.percent(raw);
@@ -473,7 +653,7 @@ public final class StatCollector {
 	private static void addFallbackPhysicalCrit(List<StatEntry> out, ModConfig cfg) {
 		if (!cfg.isBuiltInHidden("critical_strike:chance")) {
 			out.add(new StatEntry(
-					StatCategory.COMBAT,
+					StatCategory.BASIC,
 					StatIcon.item(Items.NETHER_STAR),
 					0xFFFFCC33,
 					Component.translatable("stat.spellenginestatview.crit_rate"),
@@ -488,7 +668,7 @@ public final class StatCollector {
 		}
 		if (!cfg.isBuiltInHidden("critical_strike:damage")) {
 			out.add(new StatEntry(
-					StatCategory.COMBAT,
+					StatCategory.BASIC,
 					StatIcon.item(Items.DIAMOND_AXE),
 					0xFFFF7733,
 					Component.translatable("stat.spellenginestatview.crit_damage"),

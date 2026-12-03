@@ -7,8 +7,10 @@
   "gui.spellenginestatview.toggle_hint": "Nhấn [%s] hoặc bấm để bật/tắt bảng chỉ số",
   "gui.spellenginestatview.btn_drag_hint": "Chế độ chỉnh sửa: Giữ chuột trái và kéo để di chuyển nút này",
   "gui.spellenginestatview.tab.all": "Tất cả",
-  "gui.spellenginestatview.tab.combat": "Chiến đấu",
-  "gui.spellenginestatview.tab.magic": "Phép thuật",
+  "gui.spellenginestatview.tab.basic": "Cơ bản",
+  "gui.spellenginestatview.tab.mage": "Pháp sư",
+  "gui.spellenginestatview.tab.archer": "Xạ thủ",
+  "gui.spellenginestatview.tab.special": "Hệ khác",
   "gui.spellenginestatview.settings_btn": "Cài đặt kích thước & Thêm chỉ số",
   "gui.spellenginestatview.settings_btn.desc": "Chỉnh cỡ chữ, kích thước bảng và chọn thêm chỉ số hiển thị.",
   "gui.spellenginestatview.pin": "Ghim bảng (Tự mở khi vào kho đồ)",
@@ -23,8 +25,9 @@
   "gui.spellenginestatview.opt.reset": "Mặc định",
   "gui.spellenginestatview.opt.reload": "Tải lại JSON",
   "gui.spellenginestatview.opt.reload.desc": "Đọc lại file config/spellenginestatview.json ngay lập tức",
-  "gui.spellenginestatview.opt.custom_list": "Thêm / Bớt Chỉ Số Khác:",
+  "gui.spellenginestatview.opt.custom_list": "Thêm / Xóa Chỉ Số (Mặc Định & Khác):",
   "gui.spellenginestatview.opt.click_toggle": "Bấm để bật/tắt hiển thị (bấm nút chế độ bên phải để đổi kiểu số)",
+  "gui.spellenginestatview.opt.click_toggle_builtin": "Bấm để hiện hoặc ẩn chỉ số mặc định này",
 
   "gui.spellenginestatview.dev_btn.active": "Chế độ Dev: ĐANG BẬT",
   "gui.spellenginestatview.dev_btn.active_desc": "Đang bật chỉnh sửa chỉ số (chuyển sang Sinh tồn vẫn không bị khóa). Bấm để TẮT.",
@@ -55,9 +58,11 @@
   "gui.spellenginestatview.type.speed": "Tốc độ (Số thực)",
   "gui.spellenginestatview.type.speed.hint": "Giá trị tốc độ gốc (0.1 = 100% mặc định, 0.2 = 200%)",
 
-  "stat.spellenginestatview.section.combat": "Chiến Đấu & Phòng Thủ",
-  "stat.spellenginestatview.section.spell_engine": "Chỉ Số Spell Engine",
-  "stat.spellenginestatview.section.spell_power": "Spell Power (Nguyên Tố)",
+  "stat.spellenginestatview.section.basic": "Stat Cơ Bản",
+  "stat.spellenginestatview.section.mage": "Stat Pháp Sư (Spell)",
+  "stat.spellenginestatview.section.archer": "Stat Xạ Thủ (Ranged)",
+  "stat.spellenginestatview.section.rage": "Rage (Cuồng Nộ)",
+  "stat.spellenginestatview.section.witcher": "Witcher",
   "stat.spellenginestatview.section.custom": "Chỉ Số Tùy Chỉnh",
 
   "stat.spellenginestatview.max_health": "Máu tối đa",
@@ -120,5 +125,10 @@
 
   "stat.spellenginestatview.tooltip.current": "Hiện tại: %s",
   "stat.spellenginestatview.tooltip.multiplier": "Hệ số nhân: %s",
-  "stat.spellenginestatview.tooltip.cast_speed": "Tốc độ thi triển tổng: %s"
+  "stat.spellenginestatview.tooltip.cast_speed": "Tốc độ thi triển tổng: %s",
+
+  "stat.spellenginestatview.esa.evasion_chance": "Hệ số Né (Glancing)",
+  "stat.spellenginestatview.esa.evasion_rating": "Điểm Né (Glancing)",
+  "stat.spellenginestatview.esa.suppression_chance": "Hệ số Chặn Phép (ESA)",
+  "stat.spellenginestatview.esa.suppression_rating": "Điểm Chặn Phép (ESA)"
 }

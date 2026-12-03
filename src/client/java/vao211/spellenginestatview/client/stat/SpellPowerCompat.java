@@ -52,7 +52,7 @@ public final class SpellPowerCompat {
 		if (!cfg.isBuiltInHidden("spell_power:critical_chance")) {
 			Holder<MobEffect> critEff = resolveMechanicEffect(SpellPowerMechanics.CRITICAL_CHANCE);
 			out.add(new StatEntry(
-					StatCategory.SPELL_ENGINE,
+					StatCategory.MAGE,
 					StatIcon.effectOrItem(critEff, Items.AMETHYST_CLUSTER),
 					0xFFD966FF,
 					Component.translatable("stat.spellenginestatview.spell_crit"),
@@ -71,7 +71,7 @@ public final class SpellPowerCompat {
 		if (!cfg.isBuiltInHidden("spell_power:critical_damage")) {
 			Holder<MobEffect> critDmgEff = resolveMechanicEffect(SpellPowerMechanics.CRITICAL_DAMAGE);
 			out.add(new StatEntry(
-					StatCategory.SPELL_ENGINE,
+					StatCategory.MAGE,
 					StatIcon.effectOrItem(critDmgEff, Items.END_CRYSTAL),
 					0xFFFF66B2,
 					Component.translatable("stat.spellenginestatview.spell_crit_damage"),
@@ -90,7 +90,7 @@ public final class SpellPowerCompat {
 		if (!cfg.isBuiltInHidden("spell_power:haste")) {
 			Holder<MobEffect> hasteEff = resolveMechanicEffect(SpellPowerMechanics.HASTE);
 			out.add(new StatEntry(
-					StatCategory.SPELL_ENGINE,
+					StatCategory.MAGE,
 					StatIcon.effectOrItem(hasteEff, Items.CLOCK),
 					0xFFCC99FF,
 					Component.translatable("stat.spellenginestatview.spell_haste"),
@@ -111,7 +111,7 @@ public final class SpellPowerCompat {
 				&& resistHolder != null && player.getAttributes().hasAttribute(resistHolder)) {
 			double resist = player.getAttributeValue(resistHolder);
 			out.add(new StatEntry(
-					StatCategory.SPELL_ENGINE,
+					StatCategory.MAGE,
 					StatIcon.item(Items.SHIELD),
 					0xFF66B2FF,
 					Component.translatable("stat.spellenginestatview.spell_resistance"),
@@ -135,7 +135,7 @@ public final class SpellPowerCompat {
 			double genericBonusPct = (player.getAttributeValue(genericAttr) / genericBase - 1.0) * 100.0;
 			if (Math.abs(genericBonusPct) > 0.05) {
 				out.add(new StatEntry(
-						StatCategory.SPELL_POWER,
+						StatCategory.MAGE,
 						resolveSchoolIcon(SpellSchools.GENERIC, "generic", Items.NETHER_STAR),
 						0xFFE0B0FF,
 						Component.translatable("stat.spellenginestatview.school.generic_bonus"),
@@ -170,7 +170,7 @@ public final class SpellPowerCompat {
 				if (fallbackAttr.isPresent() && player.getAttributes().hasAttribute(fallbackAttr.get())) {
 					double val = player.getAttributeValue(fallbackAttr.get());
 					out.add(new StatEntry(
-							StatCategory.SPELL_POWER,
+							StatCategory.MAGE,
 							icon,
 							spec.color(),
 							Component.translatable(spec.labelKey()),
@@ -185,7 +185,7 @@ public final class SpellPowerCompat {
 					));
 				} else {
 					out.add(new StatEntry(
-							StatCategory.SPELL_POWER,
+							StatCategory.MAGE,
 							icon,
 							spec.color(),
 							Component.translatable(spec.labelKey()),
@@ -299,7 +299,7 @@ public final class SpellPowerCompat {
 		}
 
 		out.add(new StatEntry(
-				StatCategory.SPELL_POWER,
+				StatCategory.MAGE,
 				icon,
 				color,
 				label,

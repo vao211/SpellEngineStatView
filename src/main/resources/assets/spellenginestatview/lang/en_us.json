@@ -7,8 +7,10 @@
   "gui.spellenginestatview.toggle_hint": "Press [%s] or click to toggle stats panel",
   "gui.spellenginestatview.btn_drag_hint": "Edit Mode: Left-click and drag to move this button",
   "gui.spellenginestatview.tab.all": "All",
-  "gui.spellenginestatview.tab.combat": "Combat",
-  "gui.spellenginestatview.tab.magic": "Magic",
+  "gui.spellenginestatview.tab.basic": "Basic",
+  "gui.spellenginestatview.tab.mage": "Mage",
+  "gui.spellenginestatview.tab.archer": "Archer",
+  "gui.spellenginestatview.tab.special": "Class+",
   "gui.spellenginestatview.settings_btn": "Resize & Custom Stats Settings",
   "gui.spellenginestatview.settings_btn.desc": "Adjust panel size, UI scale, and toggle extra attributes.",
   "gui.spellenginestatview.pin": "Pin panel (Keep open in Inventory)",
@@ -23,8 +25,9 @@
   "gui.spellenginestatview.opt.reset": "Reset",
   "gui.spellenginestatview.opt.reload": "Reload JSON",
   "gui.spellenginestatview.opt.reload.desc": "Reload config/spellenginestatview.json from disk",
-  "gui.spellenginestatview.opt.custom_list": "Add / Remove Extra Stats:",
+  "gui.spellenginestatview.opt.custom_list": "Show / Hide Stats (Default & Extra):",
   "gui.spellenginestatview.opt.click_toggle": "Click to toggle stat (click mode badge on right to change number format)",
+  "gui.spellenginestatview.opt.click_toggle_builtin": "Click to show or hide this default stat",
 
   "gui.spellenginestatview.dev_btn.active": "Dev Mode: ON",
   "gui.spellenginestatview.dev_btn.active_desc": "Live stat editing enabled (stays unlocked in Survival). Click to turn OFF.",
@@ -55,9 +58,11 @@
   "gui.spellenginestatview.type.speed": "Speed (Decimal)",
   "gui.spellenginestatview.type.speed.hint": "Raw speed value (0.1 = 100% default, 0.2 = 200%)",
 
-  "stat.spellenginestatview.section.combat": "Combat & Defense",
-  "stat.spellenginestatview.section.spell_engine": "Spell Engine Stats",
-  "stat.spellenginestatview.section.spell_power": "Spell Power",
+  "stat.spellenginestatview.section.basic": "Basic Stats",
+  "stat.spellenginestatview.section.mage": "Mage & Spell Power",
+  "stat.spellenginestatview.section.archer": "Archer & Ranged",
+  "stat.spellenginestatview.section.rage": "Berserker & Rage",
+  "stat.spellenginestatview.section.witcher": "Witcher",
   "stat.spellenginestatview.section.custom": "Custom Stats",
 
   "stat.spellenginestatview.max_health": "Max Health",
@@ -120,5 +125,10 @@
 
   "stat.spellenginestatview.tooltip.current": "Current: %s",
   "stat.spellenginestatview.tooltip.multiplier": "Multiplier: %s",
-  "stat.spellenginestatview.tooltip.cast_speed": "Total Cast Speed: %s"
+  "stat.spellenginestatview.tooltip.cast_speed": "Total Cast Speed: %s",
+
+  "stat.spellenginestatview.esa.evasion_chance": "Evasion Mult (Glance)",
+  "stat.spellenginestatview.esa.evasion_rating": "Evasion Rating (Glance)",
+  "stat.spellenginestatview.esa.suppression_chance": "Suppression Mult (ESA)",
+  "stat.spellenginestatview.esa.suppression_rating": "Suppression Rating (ESA)"
 }

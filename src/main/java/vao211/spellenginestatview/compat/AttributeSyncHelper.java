@@ -21,7 +21,10 @@ public final class AttributeSyncHelper {
 			"mrpg_lib",
 			"berserker_rpg",
 			"extraspellattributes",
-			"ranged_weapon"
+			"ranged_weapon",
+			"archers",
+			"witcher_rpg",
+			"witcher"
 	);
 
 	private AttributeSyncHelper() {

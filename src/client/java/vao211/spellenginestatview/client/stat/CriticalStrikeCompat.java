@@ -43,7 +43,7 @@ public final class CriticalStrikeCompat {
 			}
 
 			out.add(new StatEntry(
-					StatCategory.COMBAT,
+					StatCategory.BASIC,
 					StatIcon.effectOrItem(CriticalStrikeAttributes.CHANCE.effectEntry, Items.NETHER_STAR),
 					0xFFFFCC33,
 					Component.translatable("stat.spellenginestatview.crit_rate"),
@@ -62,7 +62,7 @@ public final class CriticalStrikeCompat {
 			damageTooltip.add(Component.translatable("stat.spellenginestatview.tooltip.multiplier", StatFormat.number(critDamagePct / 100.0) + "x").withStyle(ChatFormatting.YELLOW));
 
 			out.add(new StatEntry(
-					StatCategory.COMBAT,
+					StatCategory.BASIC,
 					StatIcon.effectOrItem(CriticalStrikeAttributes.DAMAGE.effectEntry, Items.DIAMOND_AXE),
 					0xFFFF7733,
 					Component.translatable("stat.spellenginestatview.crit_damage"),

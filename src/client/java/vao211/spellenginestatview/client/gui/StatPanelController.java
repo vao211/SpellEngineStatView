@@ -39,8 +39,10 @@ import java.util.Set;
 public final class StatPanelController {
 	public enum FilterTab {
 		ALL("gui.spellenginestatview.tab.all"),
-		COMBAT("gui.spellenginestatview.tab.combat"),
-		MAGIC("gui.spellenginestatview.tab.magic");
+		BASIC("gui.spellenginestatview.tab.basic"),
+		MAGE("gui.spellenginestatview.tab.mage"),
+		ARCHER("gui.spellenginestatview.tab.archer"),
+		SPECIAL("gui.spellenginestatview.tab.special");
 
 		private final String translationKey;
 
@@ -55,8 +57,10 @@ public final class StatPanelController {
 		public boolean accepts(StatCategory category) {
 			return switch (this) {
 				case ALL -> true;
-				case COMBAT -> category == StatCategory.COMBAT || category == StatCategory.CUSTOM;
-				case MAGIC -> category == StatCategory.SPELL_ENGINE || category == StatCategory.SPELL_POWER || category == StatCategory.CUSTOM;
+				case BASIC -> category == StatCategory.BASIC;
+				case MAGE -> category == StatCategory.MAGE;
+				case ARCHER -> category == StatCategory.ARCHER;
+				case SPECIAL -> category == StatCategory.RAGE || category == StatCategory.WITCHER || category == StatCategory.CUSTOM;
 			};
 		}
 	}
@@ -64,7 +68,17 @@ public final class StatPanelController {
 	private record RowItem(StatCategory sectionHeader, StatEntry stat) {
 	}
 
-	private record AvailableAttrItem(ResourceLocation id, Attribute attribute, ModConfig.CustomStatConfig existingConfig) {
+	private record AvailableAttrItem(
+			String builtInKey,
+			StatCategory builtInCategory,
+			Component builtInLabel,
+			ResourceLocation id,
+			Attribute attribute,
+			ModConfig.CustomStatConfig existingConfig
+	) {
+		boolean isBuiltIn() {
+			return builtInKey != null;
+		}
 	}
 
 	private static final int HEADER_HEIGHT = 18;
@@ -349,21 +363,23 @@ public final class StatPanelController {
 		if (button == 0) {
 			ModConfig cfg = ModConfig.get();
 
-			// Check resize edges / bottom-right grip FIRST (in screen space)
-			boolean nearRight = mouseX >= panelX + panelWidth - RESIZE_MARGIN && mouseX <= panelX + panelWidth;
-			boolean nearBottom = mouseY >= panelY + panelHeight - RESIZE_MARGIN && mouseY <= panelY + panelHeight;
-			boolean onCornerGrip = mouseX >= panelX + panelWidth - 9 && mouseY >= panelY + panelHeight - 9;
-			if ((onCornerGrip || nearRight || nearBottom) && (mouseY > panelY + HEADER_HEIGHT * currentScale || nearRight)) {
-				// Avoid stealing close button at top-right corner
-				double localCheckY = (mouseY - panelY) / currentScale;
-				if (localCheckY > HEADER_HEIGHT || onCornerGrip || nearBottom) {
-					resizingRight = onCornerGrip || nearRight;
-					resizingBottom = onCornerGrip || nearBottom;
-					resizeStartMouseX = (int) mouseX;
-					resizeStartMouseY = (int) mouseY;
-					resizeStartW = cfg.panelWidth;
-					resizeStartH = cfg.panelHeight;
-					return false;
+			// Check resize edges / bottom-right grip FIRST (only in Edit/Settings mode)
+			if (settingsOpen) {
+				boolean nearRight = mouseX >= panelX + panelWidth - RESIZE_MARGIN && mouseX <= panelX + panelWidth;
+				boolean nearBottom = mouseY >= panelY + panelHeight - RESIZE_MARGIN && mouseY <= panelY + panelHeight;
+				boolean onCornerGrip = mouseX >= panelX + panelWidth - 9 && mouseY >= panelY + panelHeight - 9;
+				if ((onCornerGrip || nearRight || nearBottom) && (mouseY > panelY + HEADER_HEIGHT * currentScale || nearRight)) {
+					// Avoid stealing close button at top-right corner
+					double localCheckY = (mouseY - panelY) / currentScale;
+					if (localCheckY > HEADER_HEIGHT || onCornerGrip || nearBottom) {
+						resizingRight = onCornerGrip || nearRight;
+						resizingBottom = onCornerGrip || nearBottom;
+						resizeStartMouseX = (int) mouseX;
+						resizeStartMouseY = (int) mouseY;
+						resizeStartW = cfg.panelWidth;
+						resizeStartH = cfg.panelHeight;
+						return false;
+					}
 				}
 			}
 
@@ -548,6 +564,15 @@ public final class StatPanelController {
 			int idx = (int) ((ly - pickerTop + settingsScrollOffset) / PICKER_ROW_HEIGHT);
 			if (idx >= 0 && idx < items.size()) {
 				AvailableAttrItem item = items.get(idx);
+				if (item.isBuiltIn()) {
+					if (cfg.hiddenBuiltInStats.contains(item.builtInKey())) {
+						cfg.hiddenBuiltInStats.remove(item.builtInKey());
+					} else {
+						cfg.hiddenBuiltInStats.add(item.builtInKey());
+					}
+					ModConfig.save();
+					return;
+				}
 				ModConfig.CustomStatConfig existing = item.existingConfig();
 				// Mode button [AUTO] when active
 				int listRight = localW - PADDING - (maxSettingsScroll > 0 ? 5 : 0);
@@ -560,9 +585,12 @@ public final class StatPanelController {
 				if (existing != null) {
 					existing.enabled = !existing.enabled;
 				} else {
-					String defaultMode = Math.abs(item.attribute().getDefaultValue() - 100.0) < 0.01
+					double defVal = item.attribute().getDefaultValue();
+					String defaultMode = Math.abs(defVal - 100.0) < 0.01
 							? ModConfig.DisplayMode.PERCENT_FROM_100.name()
-							: ModConfig.DisplayMode.AUTO.name();
+							: (Double.isNaN(defVal)
+									? ModConfig.DisplayMode.PERCENT_BASE_1.name()
+									: ModConfig.DisplayMode.AUTO.name());
 					cfg.customStats.add(new ModConfig.CustomStatConfig(
 							true,
 							item.id().toString(),
@@ -806,9 +834,9 @@ public final class StatPanelController {
 		double lx = (mouseX - panelX) / currentScale;
 		double ly = (mouseY - panelY) / currentScale;
 
-		boolean resizeHover = (resizingRight || resizingBottom)
+		boolean resizeHover = settingsOpen && ((resizingRight || resizingBottom)
 				|| (isInside(mouseX, mouseY, panelX, panelY, panelWidth, panelHeight)
-				&& (mouseX >= panelX + panelWidth - 8 && mouseY >= panelY + panelHeight - 8));
+				&& (mouseX >= panelX + panelWidth - 8 && mouseY >= panelY + panelHeight - 8)));
 
 		g.pose().pushPose();
 		g.pose().translate(panelX, panelY, 0.0F);
@@ -909,14 +937,16 @@ public final class StatPanelController {
 			}
 		}
 
-		// Bottom-right corner resize grip indicator
-		int gripColor = resizeHover ? 0xFFFFDD66 : 0xAA8A94AD;
-		g.fill(localW - 4, localH - 2, localW - 2, localH - 4, gripColor);
-		g.hLine(localW - 6, localW - 2, localH - 2, gripColor);
-		g.vLine(localW - 2, localH - 6, localH - 2, gripColor);
-		g.hLine(localW - 4, localW - 2, localH - 4, gripColor);
-		if (resizeHover && hoveredTooltip == null) {
-			hoveredTooltip = List.of(Component.translatable("gui.spellenginestatview.resize_hint").withStyle(ChatFormatting.YELLOW));
+		// Bottom-right corner resize grip indicator (only in Edit/Settings mode)
+		if (settingsOpen) {
+			int gripColor = resizeHover ? 0xFFFFDD66 : 0xAA8A94AD;
+			g.fill(localW - 4, localH - 2, localW - 2, localH - 4, gripColor);
+			g.hLine(localW - 6, localW - 2, localH - 2, gripColor);
+			g.vLine(localW - 2, localH - 6, localH - 2, gripColor);
+			g.hLine(localW - 4, localW - 2, localH - 4, gripColor);
+			if (resizeHover && hoveredTooltip == null) {
+				hoveredTooltip = List.of(Component.translatable("gui.spellenginestatview.resize_hint").withStyle(ChatFormatting.YELLOW));
+			}
 		}
 
 		g.pose().popPose();
@@ -1081,7 +1111,9 @@ public final class StatPanelController {
 		for (int i = 0; i < items.size(); i++) {
 			AvailableAttrItem item = items.get(i);
 			if (cy + PICKER_ROW_HEIGHT >= pickerTop && cy <= pickerBottom) {
-				boolean active = item.existingConfig() != null && item.existingConfig().enabled;
+				boolean active = item.isBuiltIn()
+						? !cfg.isBuiltInHidden(item.builtInKey())
+						: (item.existingConfig() != null && item.existingConfig().enabled);
 				boolean hov = ly >= pickerTop && ly < pickerBottom && isInside(lx, ly, left, cy, listRight - left, PICKER_ROW_HEIGHT);
 				if (hov) {
 					g.fill(left, cy, listRight, cy + PICKER_ROW_HEIGHT, 0x24FFFFFF);
@@ -1093,7 +1125,16 @@ public final class StatPanelController {
 				g.drawString(font, mark, left + 1, cy + 3, active ? 0xFF66FF88 : 0xFF9AA4BA, false);
 
 				int rightLimit = listRight - 2;
-				if (active && item.existingConfig() != null) {
+				if (item.isBuiltIn()) {
+					String catBadge = item.builtInCategory().name();
+					int badgeW = 30;
+					int bx = listRight - badgeW - 1;
+					g.fill(bx, cy + 1, bx + badgeW, cy + 12, 0xFF1A2030);
+					g.renderOutline(bx, cy + 1, badgeW, 11, (item.builtInCategory().headerColor() & 0x00FFFFFF) | 0x88000000);
+					String clippedBadge = truncate(font, catBadge, badgeW - 2);
+					g.drawString(font, clippedBadge, bx + (badgeW - font.width(clippedBadge)) / 2, cy + 3, item.builtInCategory().headerColor(), false);
+					rightLimit = bx - 3;
+				} else if (active && item.existingConfig() != null) {
 					String modeBadge = item.existingConfig().parsedDisplayMode().shortLabel();
 					int badgeW = 28;
 					int bx = listRight - badgeW - 1;
@@ -1105,20 +1146,26 @@ public final class StatPanelController {
 					rightLimit = bx - 3;
 				}
 
-				String attrName = StatIconRenderer.stripLeadingPackGlyphs(
-						Component.translatable(item.attribute().getDescriptionId()).getString()
-				);
+				String attrName = item.isBuiltIn()
+						? StatIconRenderer.stripLeadingPackGlyphs(item.builtInLabel().getString())
+						: StatIconRenderer.stripLeadingPackGlyphs(
+								StatCollector.resolveDefaultAttributeLabel(item.id(), item.attribute()).getString()
+						);
 				if (attrName.isBlank() || attrName.startsWith("attribute.name.")) {
-					attrName = item.id().getPath();
+					attrName = item.id() != null ? item.id().getPath() : item.builtInKey();
 				}
 				int maxNameW = Math.max(16, rightLimit - (left + 18));
 				g.drawString(font, truncate(font, attrName, maxNameW), left + 18, cy + 3, active ? 0xFFE8FFE8 : 0xFFC5CCD9, false);
 
 				if (hov) {
+					String subId = item.isBuiltIn() ? item.builtInKey() : item.id().toString();
+					String hintKey = item.isBuiltIn()
+							? "gui.spellenginestatview.opt.click_toggle_builtin"
+							: "gui.spellenginestatview.opt.click_toggle";
 					tooltip = List.of(
 							Component.literal(attrName).withStyle(active ? ChatFormatting.GREEN : ChatFormatting.WHITE),
-							Component.literal(item.id().toString()).withStyle(ChatFormatting.DARK_GRAY),
-							Component.translatable("gui.spellenginestatview.opt.click_toggle").withStyle(ChatFormatting.GRAY)
+							Component.literal(subId).withStyle(ChatFormatting.DARK_GRAY),
+							Component.translatable(hintKey).withStyle(ChatFormatting.GRAY)
 					);
 				}
 			}
@@ -1136,6 +1183,15 @@ public final class StatPanelController {
 
 	private static List<AvailableAttrItem> buildAvailableAttributeList(ModConfig cfg) {
 		List<AvailableAttrItem> result = new ArrayList<>();
+		Set<String> coveredIds = new HashSet<>(BUILT_IN_COVERED_ATTRIBUTES);
+
+		for (StatCollector.BuiltInStatDef def : StatCollector.getBuiltInStatDefs()) {
+			if (def.attributeId() != null) {
+				coveredIds.add(def.attributeId().toString());
+			}
+			result.add(new AvailableAttrItem(def.key(), def.category(), def.label(), def.attributeId(), null, null));
+		}
+
 		for (Holder.Reference<Attribute> holder : BuiltInRegistries.ATTRIBUTE.holders().toList()) {
 			ResourceLocation id = holder.key().location();
 			String idStr = id.toString();
@@ -1146,16 +1202,37 @@ public final class StatPanelController {
 					break;
 				}
 			}
-			if (BUILT_IN_COVERED_ATTRIBUTES.contains(idStr) && (match == null || !match.enabled)) {
+			if (coveredIds.contains(idStr)) {
 				continue;
 			}
-			result.add(new AvailableAttrItem(id, holder.value(), match));
+			result.add(new AvailableAttrItem(null, StatCategory.CUSTOM, null, id, holder.value(), match));
 		}
 
-		result.sort(Comparator
-				.<AvailableAttrItem, Boolean>comparing(a -> !(a.existingConfig() != null && a.existingConfig().enabled))
-				.thenComparing(a -> "minecraft".equals(a.id().getNamespace()))
-				.thenComparing(a -> a.id().toString()));
+		result.sort((a, b) -> {
+			boolean aActive = a.isBuiltIn() ? !cfg.isBuiltInHidden(a.builtInKey()) : (a.existingConfig() != null && a.existingConfig().enabled);
+			boolean bActive = b.isBuiltIn() ? !cfg.isBuiltInHidden(b.builtInKey()) : (b.existingConfig() != null && b.existingConfig().enabled);
+			if (aActive != bActive) {
+				return aActive ? -1 : 1;
+			}
+			if (a.isBuiltIn() != b.isBuiltIn()) {
+				return a.isBuiltIn() ? -1 : 1;
+			}
+			if (a.isBuiltIn() && b.isBuiltIn()) {
+				int catCmp = Integer.compare(a.builtInCategory().ordinal(), b.builtInCategory().ordinal());
+				if (catCmp != 0) {
+					return catCmp;
+				}
+				return a.builtInKey().compareTo(b.builtInKey());
+			}
+			boolean aMc = a.id() != null && "minecraft".equals(a.id().getNamespace());
+			boolean bMc = b.id() != null && "minecraft".equals(b.id().getNamespace());
+			if (aMc != bMc) {
+				return aMc ? 1 : -1;
+			}
+			String aId = a.id() != null ? a.id().toString() : "";
+			String bId = b.id() != null ? b.id().toString() : "";
+			return aId.compareTo(bId);
+		});
 		return result;
 	}
 

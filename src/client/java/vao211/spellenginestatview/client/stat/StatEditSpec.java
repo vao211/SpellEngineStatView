@@ -81,7 +81,7 @@ public record StatEditSpec(
 		return new StatEditSpec(
 				attrId,
 				valueType,
-				instance.getValue(),
+				DevStatManager.getEffectiveAttributeValue(instance),
 				currentDisplay,
 				rawPerDisplayUnit,
 				step,

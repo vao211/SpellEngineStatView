@@ -85,7 +85,7 @@ public final class DevStatManager {
 
 		// Remove previous dev modifier to measure true baseline (including equipment/potions)
 		instance.removeModifier(DEV_MODIFIER_ID);
-		double baseline = instance.getValue();
+		double baseline = getEffectiveAttributeValue(instance);
 
 		// Compute effective multiplicative factor from other modifiers so ADD_VALUE hits exact target
 		double multBase = 1.0;
@@ -127,8 +127,41 @@ public final class DevStatManager {
 			return;
 		}
 
-		double targetRaw = holder.value().sanitizeValue(instance.getValue() + rawDelta);
+		double current = getEffectiveAttributeValue(instance);
+		double targetRaw = holder.value().sanitizeValue(current + rawDelta);
 		applyAttributeSet(player, attributeId, targetRaw);
+	}
+
+	/**
+	 * Reads an AttributeInstance's effective value, falling back to base 1.0 for
+	 * DynamicAttributes (e.g. extraspellattributes:evasion_chance) whose defaultValue is NaN.
+	 */
+	public static double getEffectiveAttributeValue(AttributeInstance instance) {
+		if (instance == null) {
+			return 0.0;
+		}
+		double value = instance.getValue();
+		if (Double.isFinite(value)) {
+			return value;
+		}
+		double base = 1.0;
+		for (AttributeModifier mod : instance.getModifiers()) {
+			if (mod.operation() == AttributeModifier.Operation.ADD_VALUE) {
+				base += mod.amount();
+			}
+		}
+		double result = base;
+		for (AttributeModifier mod : instance.getModifiers()) {
+			if (mod.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_BASE) {
+				result += base * mod.amount();
+			}
+		}
+		for (AttributeModifier mod : instance.getModifiers()) {
+			if (mod.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL) {
+				result *= (1.0 + mod.amount());
+			}
+		}
+		return Double.isFinite(result) ? result : 1.0;
 	}
 
 	public static void resetAttribute(ServerPlayer player, ResourceLocation attributeId) {
