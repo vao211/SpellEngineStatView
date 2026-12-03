@@ -27,11 +27,9 @@ runData/
 *.launch
 
 # ==========================================
-# Dependencies (Optional)
-# Giữ lại folder libs nhưng bỏ qua các jar nặng nếu không muốn ném lên Git
-# Nếu bạn MUỐN lưu thư viện mods vào GitHub thì xóa dòng 'libs/*.jar'
+# Dependencies
+# Giữ lại các jar trong libs/ để GitHub Actions build được
 # ==========================================
-libs/*.jar
 
 # ==========================================
 # IDEs & Editors
